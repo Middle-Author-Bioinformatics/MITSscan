@@ -12,7 +12,21 @@ import mitomine_engine as engine
 from mitomine_engine import *  # retain legacy imports used by reporting and tools
 
 def parser(require_pipeline=False):
-    return engine.parser(require_pipeline=require_pipeline, combined=True)
+    from configure_belly import default_env_root
+    cli = engine.parser(require_pipeline=require_pipeline, combined=True)
+    data = Path.home()/'databases/mitsscan'
+    cli.set_defaults(env_root=default_env_root(), genbank_dir=data/'mitos_genbank')
+    # Preserve stored engine identifiers on resume, but expose the public names.
+    selector = next(action for action in cli._actions if action.dest == 'pipeline')
+    selector.metavar = '{its,mito,both}'
+    def pipeline_name(value):
+        names = {'its': 'itsme', 'mito': 'mitolooper', 'mitomine': 'mitolooper'}
+        choice = names.get(value, value)
+        if choice not in selector.choices:
+            raise argparse.ArgumentTypeError("choose its, mito or both")
+        return choice
+    selector.type = pipeline_name
+    return cli
 
 
 def run_nuclear(root, runner, sample, args):
@@ -123,7 +137,9 @@ def main(argv=None,require_pipeline=False):
     cli=parser(require_pipeline=require_pipeline)
     args = cli.parse_args(argv)
     if require_pipeline and not args.pipeline:
-        cli.error("--pipeline is required: choose itsme, mitolooper, or both")
+        cli.error("--pipeline is required: choose its, mito, or both")
+    if args.pipeline in ('itsme','both') and args.itsme_db is None:
+        args.itsme_db = Path(os.environ.get('ITSME_DB') or Path.home()/'databases/mitsscan/itsme_db')
     pairs = engine.prepare_inputs(args, cli)
     if pairs is None:
         return 0

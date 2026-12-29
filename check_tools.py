@@ -4,30 +4,35 @@ import argparse
 import json
 import os
 from pathlib import Path
-import shlex
 import subprocess
 import sys
 from mito_pipeline import DEFAULT_COMMANDS
-from configure_belly import default_itsme_script
+from configure_belly import default_env_root, default_itsme_script
 
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--config",type=Path)
-    p.add_argument("--env-root",type=Path,default=Path(os.environ.get("MITO_ENV_ROOT","/home/ark/miniconda3/envs")))
+    p.add_argument("--env-root",type=Path,default=default_env_root())
     p.add_argument("--conda",type=Path)
     p.add_argument("--itsme-script",type=Path,default=default_itsme_script())
+    p.add_argument("--pipeline", choices=["its","mito","both"])
     p.add_argument("--branch",choices=["mito","full"],default="mito")
     p.add_argument("--no-assembly",action="store_true")
     p.add_argument("--no-qc",action="store_true")
     p.add_argument("-o","--out",type=Path,default=Path("tool_checks.json"))
     args=p.parse_args()
+    if args.pipeline:
+        args.branch = "mito" if args.pipeline == "mito" else "full"
     commands=dict(DEFAULT_COMMANDS)
     if args.config:
         commands.update(json.loads(args.config.read_text()).get("commands",{}))
     else:
         from configure_belly import runtime_commands
-        commands,_=runtime_commands(args.env_root,args.conda,args.itsme_script,commands,args.branch)
+        tools = ["itsme"] if args.pipeline == "its" else [key for key in commands if key != "itsme" or args.branch == "full"]
+        commands,_=runtime_commands(args.env_root,args.conda,args.itsme_script,tools,args.branch)
+    if args.pipeline == "its":
+        commands = {"itsme":commands.get("itsme", [])}
     skip=set()
     if args.branch=="mito": skip.add("itsme")
     if args.no_assembly: skip.update(["metaspades","megahit","getorganelle_assembly"])

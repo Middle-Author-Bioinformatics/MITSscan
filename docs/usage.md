@@ -1,66 +1,82 @@
 # Run an analysis
 
-MITSscan processes a directory of paired FASTQs sequentially. A sample sheet
-supplies expected identity and optional taxonomy/reference overrides. Keep the
-expected identity independent of the reference chosen for assembly.
-
-## Run both branches
+Run the examples in Bash from the MITSscan checkout after
+[installation](installation.md) and [database setup](databases.md). Set the
+paths to your paired FASTQ directory, output parent and reference directory.
 
 ```bash
-bash /home/ark/MAB/bin/MITSscan/pipeline_controller.sh \
-  --pipeline both \
-  -i /home/ark/MAB/NOAA/CA_intertidal/raw_reads \
-  --samples /home/ark/MAB/NOAA/CA_intertidal/CA_intertidal_samples_full_taxonomy.tsv \
-  --genbank-dir /home/ark/MAB/NOAA/mitos_genbank \
-  --reference-match hierarchy \
-  --bold-fasta /home/ark/MAB/NOAA/BOLD/prepared_fixed/coi.fasta \
-  --bold-metadata /home/ark/MAB/NOAA/BOLD/prepared_fixed/metadata.tsv \
-  --mitos-refdir /home/ark/MAB/NOAA/mitos_data \
-  --mitos-refseqver refseq89m \
-  --itsme-db /home/ark/databases/itsme_db \
-  --sensitivity 2 --recovery-policy circle-first \
-  --assembly-timeout 0 -t 32 -m 200 \
-  -o /home/ark/MAB/NOAA/CA_intertidal/both_results_new
+READS="$HOME/project/raw_reads"
+OUT="$HOME/project/results"
+DB="$HOME/databases/mitsscan"
+mkdir -p "$OUT"
 ```
 
-Use a new output directory for changed inputs/settings. `--only-sample W30877`
-tests one sample. `--resume` reuses matching checkpoints with the same inputs
-and settings; compaction limits which stages can be rerun from saved work.
+Use one pair per sample. For example, `S1_R1_001.fastq.gz` and
+`S1_R2_001.fastq.gz` give sample `S1`. The suffixes `_R1.fastq.gz` and
+`_1.fq.gz` with matching mates also work. Merge lanes first.
 
-## Choose a branch
-
-| Choice | Inputs |
-| --- | --- |
-| `--pipeline both` | Paired reads, sample metadata, mitochondrial resources and ITSME database |
-| `--pipeline mitolooper` | Same mitochondrial inputs; ITSME database is unnecessary |
-| `--pipeline itsme` | Paired-read directory and ITSME database; no mitochondrial resources |
+## ITS only
 
 ```bash
-bash /home/ark/MAB/bin/MITSscan/pipeline_controller.sh \
-  --pipeline itsme -i /home/ark/MAB/NOAA/CA_intertidal/raw_reads \
-  --itsme-db /home/ark/databases/itsme_db --sensitivity 2 \
-  -t 32 -m 200 -o /home/ark/MAB/NOAA/CA_intertidal/itsme_results_new
+./mitsscan --pipeline its -i "$READS" -o "$OUT/its" \
+  --itsme-db "$DB/itsme_db" --sensitivity 2 -t 8 -m 32
 ```
 
-## Recovery order
+No sample sheet or mitochondrial resources are required. The controller uses
+the original pairs. Use standalone ITSME for additional unpaired input.
 
-The default mitochondrial policy tries NOVOPlasty, GetOrganelle, MitoFinder and
-mtGrasp from reads. The first assessed circular candidate stops later
-mitochondrial methods. ITSME still runs when requested.
+## Set up mitochondrial inputs
 
-Without a circle, optional metaSPAdes assembly and graph/contig recovery follow.
-`--assembly-timeout 0` gives WGS no deadline. `--no-assembly` (alias
-`--no-assemble`) skips this WGS fallback; initial recovery tools still assemble
-reads internally. With no circle at the end, gene recovery ranks linear
-candidates before length; `--linear-ranking length` reverses that priority.
+For `mito` and `both`, generate the sheet once and edit it before proceeding.
+Skip generation if you have a completed TSV.
 
-## Paired and single reads
+```bash
+SHEET="$HOME/project/samples.tsv"
+./mitsscan --pipeline mito -i "$READS" --make-sample-sheet "$SHEET"
+```
 
-The current MITSscan interface discovers pairs and forwards original R1/R2 to
-ITSME. It does not merge them or generate an additional unpaired stream.
-Standalone ITSME v2 accepts a required pair plus optional `-s` additional single
-reads (`-U` is an alias starting in 1.9.2). Single-read-only input is not supported.
-Do not supply both merged reads and the original copies of those same reads.
+Fill `target_taxon` with each expected identity. Supply a verified NCBI
+mitochondrial translation table in `mt_code` when known. Add available
+taxonomy ranks for reference selection. Use absolute paths for optional
+`reference_gb` and `seed_fasta` overrides. A missing genetic code can prevent
+annotation if the reference cannot supply it. See [reference selection](reference-selection.md).
 
-See the [complete controller guide](controller.md) for reference matching,
-annotation, acceptance settings, timeouts and output controls.
+Set the shared arguments in the same Bash session.
+
+```bash
+mito_args=(
+  -i "$READS" --samples "$SHEET"
+  --genbank-dir "$DB/mitos_genbank"
+  --bold-fasta "$DB/bold/coi.fasta" --bold-metadata "$DB/bold/metadata.tsv"
+  --mitos-refdir "$DB/mitos_data" --mitos-refseqver refseq89m
+  -t 8 -m 32
+)
+```
+
+## Mitochondria only
+
+```bash
+./mitsscan --pipeline mito "${mito_args[@]}" -o "$OUT/mito"
+```
+
+## Both pipelines
+
+```bash
+./mitsscan --pipeline both "${mito_args[@]}" -o "$OUT/both" --itsme-db "$DB/itsme_db"
+```
+
+Combined mode runs ITSME once after read-based mitochondrial recovery and
+before any whole-genome fallback. The default mode is `both`.
+
+## Check results
+
+Use `--only-sample S1` for a first trial or `--dry-run` with a fresh output
+directory to inspect the plan. Adjust threads and assembler memory (GB) for
+your machine. Use separate output directories for each mode. Resume unchanged
+runs with `--resume`. Add `--keep-intermediates` before running if you need
+intermediate assemblies.
+
+Open `dashboard.html` in the chosen output directory and check
+`cohort_summary.csv` for failed stages. ITS candidates appear in
+`cohort_ITS.fasta` and `cohort_its_loci.csv`. Review sequence quality, taxonomy
+and read support before using a candidate. See [results](results.md).

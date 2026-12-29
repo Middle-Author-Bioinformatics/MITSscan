@@ -13,10 +13,10 @@ itself establish successful recovery on a client's dataset.
 | Sea-star inward recruitment rejected | Not demonstrated resolved. V2 adds guarded bridge rescue, but a dataset rerun and inspection are still needed. |
 | ITSx cannot find a 5.8S boundary | Not diagnosed from the provided log; needs the candidate sequence and ITSx output. |
 | Many overlapping assembly contigs | Not evidence of distinct ITS haplotypes. V2 validates graph reconstructions and retains different sequences; inspect source/path and variant reports. |
-| mtGrasp duplicated output paths | MITSscan 2.6.1 uses a relative output name inside an isolated attempt and detects versioned final FASTAs. A real-tool Belly rerun is still needed. |
+| mtGrasp duplicated output paths | MITSscan 2.6.1 uses a relative output name inside an isolated attempt and detects versioned final FASTAs. A real-tool rerun is still needed. |
 
 The database-helper and standalone instructions require updating ITSME as well
-as MITSscan. Check `bash /home/ark/MAB/bin/ITSME/setup_db.sh --version` for 1.1.0.
+as MITSscan. Check `bash ../ITSME/setup_db.sh --version` for 1.1.0.
 
 ## Sea-star recovery: what the supplied log establishes
 

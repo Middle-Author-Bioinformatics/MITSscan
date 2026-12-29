@@ -1,354 +1,92 @@
 # MITSscan
 
-Rapid identification of organisms from mitogenomes and nuclear ITS sequences.
-Formerly ITSMito. MITSscan orchestrates two separate repositories and builds
-the portable report. See [migration and compatibility](MIGRATION.md).
-
-```bash
-bash install.sh
-./mitsscan --help
-./mitsscan --pipeline its -i reads -o results --itsme-db /path/to/itsme_db
-```
-
-Use `--pipeline mito` for MitoMine or omit the selector to run both.
-Mitochondrial runs require the sample sheet, BOLD and MITOS settings below.
-Legacy commands, output names and thresholds remain supported.
-
-<img src="docs/assets/itsmito-logo.png" alt="MITSscan circular and linear DNA logo" width="144">
-
-Recover nuclear ITS/rDNA loci and mitochondrial genomes from sequencing reads,
-then explore the sequences, annotations and assembly evidence in a portable report.
-
-**[Read the MITSscan documentation](https://itsmito.readthedocs.io/en/latest/)**
-for installation, database preparation, usage and results. The Markdown
-[manual](docs/index.md) is also available in this repository.
-
-MITSscan was formerly named ITSMito and, before that, Tortuga. Existing installations can keep their
-`Tortuga` directory: command names, configuration, cached reference indexes and
-results remain compatible. New installation examples use an `MITSscan` directory.
-The analysis version remains 2.6.1 for compatibility with saved runs. ITSME remains a separately maintained dependency.
-
-New: retained NOVOPlasty evidence, N/path audits, taxonomy agreement and explicit
-sequence-record provenance. ITS variants retain their original sequences and
-have separate alignments/IUPAC summaries. See
-[ASSEMBLY_EVIDENCE.md](ASSEMBLY_EVIDENCE.md) for interpretation and existing-run
-refresh commands. Use the companion ITSME 1.9.3 update to preserve distinct
-validated graph paths with the same taxonomy in new runs.
-
-Every sample has **ITSME/** and **MitoLooper/** results with explicit branch
-statuses, including disabled or failed branches. Native ITSME FASTAs, tables and
-graphs are in ITSME/; mitochondrial sequences, annotations and graphs are in
-MitoLooper/. Shared summaries/QC/logs remain alongside them. Compact cleanup is
-still the default; --keep-intermediates preserves work for debugging.
-
-**Automatic reference choice follows annotated taxonomy**: target, genus, family,
-order, class, phylum, then kingdom, stopping at the first eligible match.
-Only supplied ranks are used (genus can also be taken from a binomial target).
-BLAST reference selection has been removed. Explicit reference overrides remain
-available. If no eligible reference exists, GetOrganelle uses its installed
-animal_mt database; ITSME and WGS still run normally.
-
-See [REFERENCE_SELECTION.md](REFERENCE_SELECTION.md) for rank matching,
-genetic-code safeguards, reports, reference-independent recovery and migration.
-Reference choice does not change the intended target for COI/BOLD validation.
-The default recovery policy stops on the first circular mitochondrial candidate.
-Taxonomy and gene-completeness checks remain separate evidence, and do not force
-additional assemblers after circular recovery. With no circle, use optional
-metaSPAdes assembly/recovery, then retain the linear candidate with the most
-expected CDS/rRNA genes, breaking ties by length. `--linear-ranking length`
-instead prioritizes length. `--no-assembly` (alias `--no-assemble`) disables that
-assembly fallback. SPAdes has no default deadline; `--assembly-timeout 0` means
-unlimited. The earlier gated workflow remains available as
-`--recovery-policy acceptance`.
-
-**Unified controller:** `pipeline_controller.sh --pipeline itsme|mitolooper|both`
-selects standalone ITSME, mitochondrial recovery, or the integrated workflow.
-Use one of the three literal values (not the `|` notation). See `CONTROLLER.md`
-for commands. ITSME-only mode needs no mitochondrial databases or metadata.
-
-**TheBelly users:** run `bash mito_looper.sh ...` directly, including from `base`.
-The launcher enters the existing `itsme` environment for Python and runs each
-software stage in its selected Conda environment automatically. No configuration
-generation or manual activation is required. Read `BELLY_SETUP.md` for the command
-and reference arguments. The generic installation instructions below are for other hosts.
-
-The first existing executable in the environment priority lists wins. Those lists
-and comments about relevant alternatives are in `configure_belly.py` beside
-`SPECS`; the launcher also notes the main alternatives. GetOrganelle tries
-`getorganelle`, then `mito-getorganelle`; mtGrasp tries `mito-mtgrasp`, then `mtgrasp`.
-Selections and alternatives are printed and written to `environment_selection.tsv`
-and `.json` in the output directory. `--config` remains an optional explicit override.
-
-Sequential mitochondrial recovery updated for the SCCWRP proposal. The uploaded
-shell pipeline has been retained under `legacy/`; use `./mitsscan` for new runs.
-The `mito_looper.sh` and `mito_pipeline.sh` launchers remain available.
-There is no GNU parallel dispatch: both samples and methods run sequentially.
-
-## What runs
-
-| Stage | Behavior |
-| --- | --- |
-| Read preparation | Paired fastp QC by default; `--no-qc` uses the input reads directly. Mates are retained as pairs; no overlap merging. |
-| 1. Mitochondria from reads | NOVOPlasty, GetOrganelle, MitoFinder, then mtGrasp. Stop remaining mitochondrial recovery methods on the first circular candidate and annotate it with MITOS2. Keep taxonomy/completeness evidence separate. |
-| 2. ITS/rDNA | `--branch full` calls the separately installed ITSME v1.9 shell pipeline on original reads. Default `--branch mito` omits nuclear rDNA. |
-| 3. WGS assembly | If no read-derived circle exists and `--no-assembly` is absent, run metaSPAdes with `--only-assembler`, the configured memory and optional read subsampling. No time limit by default. MEGAHIT remains an alternative. |
-| 4. Mitochondria from assembly | GetOrganelle processes the metaSPAdes FASTG graph; MitoFinder processes contigs only if no circle has appeared. Stop at the first circle. If none appears, select and annotate the best retained linear candidate across both recovery phases. |
-| Reporting | Per-sample candidate/evidence tables, all method logs and statuses, best contiguous sequence, and a cohort CSV. |
-
-The proposal's optional ABySS/SOAPdenovo2 benchmarking is not implemented; the
-supported whole-genome assemblers are metaSPAdes and MEGAHIT. The latter does not
-produce a supported assembly graph in this controller, so it goes straight to
-MitoFinder for stage 4.
+Recover nuclear ITS sequences with **ITSME**, mitochondrial genomes with
+**MitoMine**, or both from paired FASTQ files. One command runs the selected
+analysis and builds a portable HTML dashboard.
 
 ## Install
 
-MITSscan is the wrapper and reporting layer for **MitoLooper** (mitochondrial
-recovery code in this repository) and **ITSME** (a separately maintained
-[repository](https://github.com/Middle-Author-Bioinformatics/ITSME)). Set up both
-code components through MITSscan:
+Start with Linux, Bash, Git and Conda. See [all prerequisites and dependencies](docs/installation.md).
+Clone just this repository.
 
 ```bash
-git clone https://github.com/Middle-Author-Bioinformatics/MITSscan.git /home/ark/MAB/bin/MITSscan
-bash /home/ark/MAB/bin/MITSscan/install.sh
+git clone https://github.com/Middle-Author-Bioinformatics/MITSscan.git
+cd MITSscan
 ```
 
-The setup clones missing ITSME into `/home/ark/MAB/bin/ITSME`; an existing
-installation is reused. The controller discovers this sibling installation.
-For a deliberate fast-forward update of a clean ITSME Git checkout, use
-`bash /home/ark/MAB/bin/MITSscan/install.sh --update-itsme`.
-`--itsme-dir` supports a custom source location; use `--itsme-script` when running
-from that location. Setup does not overwrite local edits or reinstall existing
-Conda environments. The software/environment and database steps below still
-apply on a new machine; fetching source code alone does not install those tools.
+Choose **one** row and run the installation command before preparing the databases.
 
-Prepare the reference data after installing the software:
-**[Database download and preparation guide](DATABASES.md)**. It includes complete
-commands for ITSME, GetOrganelle `animal_mt`, MITOS `refseq89m`, annotated NCBI
-mitochondrial genomes, and BOLD COI/metadata. Existing prepared Belly databases
-can be reused directly.
+| Goal | Install software | [Database setup](DATABASES.md) | [Run examples](docs/usage.md) |
+| --- | --- | --- | --- |
+| ITS | `bash install.sh --pipeline its --with-envs` | Section 1 | [ITS only](docs/usage.md#its-only) |
+| Mitochondria | `bash install.sh --pipeline mito --with-envs` | Sections 2–5 | [Mitochondria only](docs/usage.md#set-up-mitochondrial-inputs) |
+| Both | `bash install.sh --pipeline both --with-envs` | Sections 1–5 | [Both pipelines](docs/usage.md#set-up-mitochondrial-inputs) |
 
-The controller uses Python 3.10+ and Biopython. A separate orchestration environment
-avoids changing your working ITSME environment:
+The installer fetches the source code beside MITSscan. ITS uses shared
+controller code from MitoMine, so the ITS installer fetches that code but
+skips mitochondrial software and references. The mitochondrial installer
+skips ITSME. Existing environments are reused. For source-only setup, omit
+`--with-envs`. [Update or customize an installation](docs/installation.md#existing-installations).
+
+## Run
+
+[Prepare references](DATABASES.md) first. For ITS alone, set the read and
+database paths and run from MITSscan.
 
 ```bash
-cd /home/ark/MAB/bin/MITSscan
-mamba env create -f environment.yml
-conda activate mito_workflow
+./mitsscan --pipeline its -i "$HOME/project/raw_reads" -o "$HOME/project/results/its" \
+  --itsme-db "$HOME/databases/mitsscan/itsme_db" -t 8 -m 32
 ```
 
-The included environment installs the controller dependencies, BLAST+, fastp,
-minimap2, SPAdes and MEGAHIT. Install the remaining assemblers separately, or
-point the JSON command configuration at existing installations:
+For mitochondrial or combined runs, [generate a sample sheet and set the
+reference paths](docs/usage.md#set-up-mitochondrial-inputs). Use
+`--pipeline mito` or `--pipeline both`. Run `./mitsscan --help` for all options.
+
+## Review results
+
+Open `dashboard.html` in the output folder. Check `cohort_summary.csv` for
+each sample's status. A successful run can yield zero complete sequences.
+Keep the full output directory together so downloads continue to work.
+
+- [Results and files](docs/results.md) · [Dashboard](DASHBOARD.md) · [Assembly evidence](ASSEMBLY_EVIDENCE.md)
+- [Controller options](CONTROLLER.md) · [Reference selection](REFERENCE_SELECTION.md)
+- [Refresh or reannotate a run](docs/operations.md) · [Troubleshooting](docs/troubleshooting.md)
+- [Validation](VALIDATION.md) · [Release history](CHANGELOG.md)
+
+## Export ITS candidates
+
+Run this after updating MITSscan to refresh an inactive cohort without rerunning
+assembly. Use the same command for older outputs. Keep the complete run directory.
 
 ```bash
-# Skip these if the environments already exist.
-mamba create -n getorganelle -c conda-forge -c bioconda getorganelle
-conda run -n getorganelle get_organelle_config.py --add animal_mt
-mamba create -n mtgrasp -c conda-forge -c bioconda mtgrasp
-mamba create -n mitos2 -c conda-forge -c bioconda 'mitos>=2'
+bash refresh_reports.sh /path/to/run
 ```
 
-NOVOPlasty is a Perl script: obtain the official distribution and set its actual
-path/version in `config.json`. For MitoFinder, its official Singularity image
-avoids its older Python dependencies. The example configuration uses
-`singularity run`; change it to your native executable or Apptainer prefix if
-appropriate. Bind every filesystem containing reads, references and outputs into
-the container. `/home:/home` is only a starting example.
+The dashboard counts ambiguous bases in the selected mitochondrial assembly
+and each distinct ITS1–5.8S–ITS2 sequence. The total includes Ns and other
+non-ACGT symbols, counted separately and ignoring case. N positions are
+1-based and inclusive within the selected sequence. Expand the full rDNA
+locus to check the representative including its flanks. A dash means that
+the sequence is unavailable. Zero means the sequence was checked.
 
-```bash
-cp config.example.json config.json
-# Edit NOVOPlasty/MitoFinder paths and any environment names in config.json.
-python check_tools.py --config config.json
-```
+`cohort_its_loci.csv` includes `its_ambiguous_bp`, `its_n_bp`,
+`its_other_ambiguous_bp` and `its_longest_n_run_bp`. To update saved
+reports using retained FASTAs, run `bash refresh_reports.sh RUN_DIR`.
 
-All command prefixes are JSON arrays, with `~` and environment variables expanded.
-No shell evaluation or shell command interpolation is used. Run the controller
-from the `mito_workflow` environment: unlisted tools are resolved from its PATH.
-The help probes also save tool help/version text in `tool_checks.json`. An
-installed tool returning nonzero for `-h` needs inspection, even if usable.
-Probe success checks launchability, not database validity or biological performance.
+* cohort_ITS.fasta contains distinct complete ITS candidates from successful runs.
+  IDs combine sample and representative. Multiple taxa can occur in one library.
+* Each sample's ITSME/unique_ITS.fasta and ITSME/ITS_sources.tsv connect
+  representatives to the original contigs, paths, node order and taxonomies.
+* The dashboard and cohort_its_loci.csv count identical oriented ITS cassettes
+  once within each library. The member_count column counts the original records.
+  Missing sequence data stays separate. Near matches are never collapsed.
+* Report refresh preserves existing native files. Previously discarded evidence
+  cannot be reconstructed. New compact runs retain graph validation files and
+  source paths, including alternative reconstructions with identical ITS.
 
-## Client report and selected assembly paths (2.4.0)
-
-The dashboard recognizes MITOS protein-coding `gene` features alongside RNA
-features. Clicking a gene, ITS region or graph node opens its nucleotide sequence
-with Copy, FASTA download and an NCBI BLAST link. Minus-strand features are
-reverse-complemented; supported circular-origin and multipart features retain
-their sequence parts.
-
-Gene counts separate the usual 13 core CDS and two rRNAs from additional genes
-and distinguish MITOS annotation from the reference screen. Some sponge genomes
-have an additional `atp9`; their 14 CDS + 2 rRNA reference count of 16 is legitimate.
-See the [Geodia/Tethya reference study](https://doi.org/10.1093/molbev/msi108).
-
-Graphs now follow the source of each reported ITS locus or selected mitochondrial
-candidate. The report highlights its nodes, shared loci, path orientations and
-overlap-adjusted length. Node taxonomy is explicitly associated with the locus
-consensus or assembly COI match; unclassified nodes do not inherit expected names.
-New compact runs save reduced graphs and path provenance before deleting assembly
-work. Unrelated graphs and duplicate FASTA aliases are omitted from the client
-download list. `--keep-intermediates` preserves full native work.
-
-Rebuild an existing report without assembly or reannotation:
-
-```bash
-bash /home/ark/MAB/bin/MITSscan/build_dashboard.sh \
-  /home/ark/MAB/NOAA/CA_intertidal/both_results_v210_hierarchy \
-  --bold-metadata /home/ark/MAB/NOAA/BOLD/prepared_fixed/metadata.tsv
-```
-
-The builder also writes small selected-graph/provenance assets. Already deleted
-source graphs or native path files cannot always be reconstructed from a FASTA.
-The old message "graph not retained" meant a graph product was unavailable, not
-that sequence assembly failed. NOVOPlasty candidates can have sequence output
-without a source graph; the report does not fabricate one.
-
-COI confirmation now defaults to **150 aligned bp**, configurable with
-`--coi-min-bp`; identity (97%) and shorter-sequence coverage (80%) defaults remain.
-`prepare_bold.py --min-bp` also defaults to 150 for new reference preparations.
-Previously prepared libraries keep their original length filter. To include
-reference barcodes previously excluded below 400 bp, prepare the original TSV
-again with `--min-bp 150` into a new directory and use both new output files.
-The report independently displays saved alignment matches and an evidence grade
-(High, Moderate, Low, Mixed, Limited, Unavailable), including identity, aligned
-length and coverage. This is not a calibrated species probability. No observed
-match means no predicted taxon; expected taxonomy appears only in its labeled
-header, now including the supplied hierarchy.
-
-To explicitly repeat COI validation for existing candidates with the shorter cutoff:
-
-```bash
-bash /home/ark/MAB/bin/MITSscan/annotate_existing.sh \
-  /home/ark/MAB/NOAA/CA_intertidal/both_results_v210_hierarchy \
-  --recheck-bold --coi-min-bp 150
-```
-
-This uses existing candidate sequences and reuses unchanged successful MITOS
-annotations. It does not run assemblers or ITSME. Without the explicit override,
-the helper preserves the original run's saved COI threshold. New runs use the new
-default; use a new output directory for changed run settings.
-
-## MITOS output-directory fix (2.3.1)
-
-The MITOS launcher now creates the `-o` directory before starting runmitos.py.
-This fixes `runmitos.py: error: no such directory .../output` in both new runs and
-saved-candidate annotation. For an existing run where BOLD completed but MITOS
-failed, merge the fix, update MITSscan and retry **annotation only**:
-
-```bash
-git -C /home/ark/MAB/bin/MITSscan pull --ff-only
-
-bash /home/ark/MAB/bin/MITSscan/annotate_existing.sh \
-  /home/ark/MAB/NOAA/CA_intertidal/both_results_v210_hierarchy
-```
-
-No `--recheck-bold` or `--force` is needed: failed annotations are retried in a
-fresh attempt directory. Assemblies, ITSME and previous BOLD searches are not
-repeated. Failed attempts are retained; successful unchanged annotations remain
-cached. Cohort reports and dashboard are refreshed after annotation.
-
-## Annotate retained candidates by default (2.3.0)
-
-MITOS2 now annotates the best retained mitochondrial candidate even when it is
-unclosed, contains ambiguous bases, has missing reference genes or has unresolved
-COI identity. Unclosed candidates receive `--linear`; known circular candidates
-keep circular mode. Annotation requires a known mitochondrial genetic code.
-`--annotation-policy best` is the default; `accepted` restores accepted-only
-annotation, and `none` explicitly disables it. This does not relax biological
-acceptance or convert an annotated partial/unresolved sequence into a complete
-confirmed mitogenome. `annotation_status`, `annotation_scope` and the annotated
-candidate ID are recorded separately. `annotation_input.fasta` and MITOS products
-are retained in MitoLooper/.
-
-For your existing Belly results, after merging the PR:
-
-```bash
-git -C /home/ark/MAB/bin/MITSscan pull --ff-only
-
-bash /home/ark/MAB/bin/MITSscan/annotate_existing.sh \
-  /home/ark/MAB/NOAA/CA_intertidal/both_results_v210_hierarchy \
-  --recheck-bold
-```
-
-This uses the saved candidate FASTAs, genetic codes, Conda commands and database
-paths. It does not run an assembler, QC, ITSME, or reference selection. It repeats
-BOLD validation using the saved COI database inputs and then performs MITOS
-annotation. It reuses saved COX1 protein-hit coordinates when available, including
-circular-origin spans; otherwise it queries the whole retained candidate against
-the COI-only database. Omit `--recheck-bold` for annotation only. Successful unchanged
-annotations are cached; `--force` repeats them. Unknown codes require an explicit
-`--mt-code` or per-sample saved code. Changed database locations can be supplied
-with `--mitos-refdir`, `--mitos-refseqver`, `--bold-fasta`, `--bold-metadata`;
-`--only-sample` restricts processing. The active-run lock is respected.
-
-With `--recheck-bold`, the existing selected candidate is reassessed under the
-original run's acceptance policy; no thresholds are loosened. Previously published
-acceptance files are archived if the updated evidence no longer passes. Original
-sample summaries and stage records are retained under postprocess_history/.
-MITOS outputs are exported before deleting only that attempt's scratch, and the
-helper's generated BOLD index is removed after processing. `--keep-intermediates`
-retains helper work for debugging. Reports and dashboard are refreshed. A BOLD
-recheck failure is reported with a nonzero exit but does not block annotation.
-
-ITSME execution and recovery are also separate: `itsme_run_status` reports whether
-the program completed, failed or timed out, while complete/partial locus counts
-report biological recovery. A successful run with zero complete loci is not
-labeled an ITSME execution failure. `itsme_diagnostic_reason` records available
-stage failure reasons or points to partials and the native run summary.
-
-## Portable HTML dashboard (2.2.0)
-
-Open `dashboard.html` in the results directory for a sample-centered view of
-mitogenome sequences and annotations, ITS loci and consensus taxonomy, retained
-assembly graphs, QC and stage outcomes. It works offline and travels with the
-whole results folder. Gene/region maps, graph previews and display data are
-embedded; original downloads use relative links. New completed runs and report
-refreshes generate it automatically. No additional production libraries are needed.
-
-Build it for an existing run without rerunning analysis or cleanup:
-
-```bash
-bash /home/ark/MAB/bin/MITSscan/build_dashboard.sh \
-  /home/ark/MAB/NOAA/CA_intertidal/both_results_v210_hierarchy
-```
-
-See [DASHBOARD.md](DASHBOARD.md) for deployment, graph limits and interpretation.
-Missing products stay explicitly unavailable; the display does not change the
-underlying taxonomy or completeness calls.
-
-## ITS results in the cohort summary (2.1.1)
-
-`cohort_summary.csv` now includes `itsme_complete_locus_count`,
-`itsme_locus_ids`, `itsme_its_lengths_bp`, `itsme_locus_lengths_bp`,
-`itsme_taxa`, `itsme_taxonomy_ranks` and `itsme_reporting_status`.
-The list-valued cells are JSON arrays in matching locus order. ITS length means
-ITS1–5.8S–ITS2, distinct from the full rDNA locus length. It is computed from
-inclusive ITSx coordinates, with matching extracted ITS FASTA as a fallback.
-Unknown lengths or assignments remain unknown; a missing report is not zero loci.
-Taxa are the deepest ITSME consensus assignments, not supplied targets or seed
-reference names. Rank labels come from explicit consensus rank fields; older
-reports with only lineage text retain the taxon with an unknown rank.
-
-`cohort_its_loci.csv` is the easier table for reviewing multiple loci: one row per
-reported complete locus, with full locus length, ITS cassette length, separate
-ITS1/5.8S/ITS2 lengths, consensus taxon/rank/lineage and taxonomy status. Partials
-and chimeras are not counted as complete loci; they remain in native ITSME outputs.
-New runs create both tables automatically in combined and standalone ITSME mode.
-
-To update existing completed results after merging the PR:
-
-```bash
-git -C /home/ark/MAB/bin/MITSscan pull --ff-only
-
-bash /home/ark/MAB/bin/MITSscan/refresh_reports.sh \
-  /home/ark/MAB/NOAA/CA_intertidal/both_results_v210_hierarchy
-```
-
-This command only refreshes reporting files. It does not launch analyses, move
-assemblies or perform cleanup. It refuses an active controller and skips stale
-or unfinished sample summaries. It can read current compact, legacy prefixed
-final, and retained native ITSME reports. Missing native evidence requires no
-invented taxonomic assignment and is reported explicitly.
+Before GenBank submission, select the correct specimen sequence, review ambiguous
+calls, confirm specimen metadata and inspect the portal's ITSx annotation.
+The cohort FASTA includes all taxa and is intended for review.
 
 ## References and sample identities
 
@@ -359,7 +97,7 @@ from a sample ID such as W30877.
 Create your sample sheet once:
 
 ```bash
-python mito_pipeline.py ~/NOAA/CA_intertidal/raw_reads \
+./mitsscan --pipeline mito "$HOME/project/raw_reads" \
     --make-sample-sheet samples.tsv
 ```
 
@@ -410,10 +148,10 @@ not the hosted BOLD identification engine.
 
 Download the sequence-and-taxonomy TSV from the official BOLD data packages page,
 then normalize its COI records. See [DATABASES.md](DATABASES.md#5-bold-coi-references-and-taxonomy)
-for the exact snapshot, required download file and full Belly preparation command:
+for the required download format and preparation steps.
 
 ```bash
-python prepare_bold.py /path/to/bold_export.tsv.gz \
+bash launch_python.sh prepare_bold.py /path/to/bold_export.tsv.gz \
     --source 'BOLD dataset URL/version; downloaded YYYY-MM-DD' \
     -o /path/to/bold_coi
 ```
@@ -456,50 +194,6 @@ Per-candidate raw hits and BOLD process IDs, taxonomy, source and decision reaso
 are retained. Species-level expectations without an adequate BOLD match remain
 unresolved; broaden `target_taxon` only when that is scientifically appropriate.
 
-## Run your mitochondrial branch
-
-After filling the sample sheet and following [DATABASES.md](DATABASES.md), the
-mitochondrial-only command for the current Belly paths is:
-
-```bash
-bash /home/ark/MAB/bin/MITSscan/mito_looper.sh \
-    /home/ark/MAB/NOAA/CA_intertidal/raw_reads \
-    --samples /home/ark/MAB/NOAA/CA_intertidal/CA_intertidal_samples_full_taxonomy.tsv \
-    --genbank-dir /home/ark/MAB/NOAA/mitos_genbank \
-    --bold-fasta /home/ark/MAB/NOAA/BOLD/prepared_fixed/coi.fasta \
-    --bold-metadata /home/ark/MAB/NOAA/BOLD/prepared_fixed/metadata.tsv \
-    --mitos-refdir /home/ark/MAB/NOAA/mitos_data \
-    --mitos-refseqver refseq89m \
-    --branch mito \
-    -o /home/ark/MAB/NOAA/CA_intertidal/mito_results_new \
-    -t 32 -m 200
-```
-
-On another host, substitute its paths and use `--config /path/to/config.json`
-when explicit command mappings are needed. The MITOS release must already be
-extracted below `--mitos-refdir` as shown in the database guide.
-
-This command discovers all sample pairs, so an additional `for` loop is unnecessary.
-It accepts your `W30877_1.fq.gz` / `W30877_2.fq.gz` names as well as common Illumina
-`_R1_001.fastq.gz` / `_R2_001.fastq.gz`, `_R1.fastq.gz` / `_R2.fastq.gz`,
-`_R1.fq.gz` / `_R2.fq.gz`, and `_1.fastq.gz` / `_2.fastq.gz` names. Duplicate
-sample stems or missing mates fail explicitly. Merge sequencing lanes beforehand.
-
-For only initial mitochondrial recovery, add `--no-assembly`. This disables the
-separate WGS and post-WGS recovery stages. Initial recovery methods still assemble
-reads internally; MitoFinder may itself invoke MEGAHIT on the supplied reads.
-
-To run the full proposal including ITSME between initial mitochondrial recovery
-and WGS, replace `--branch mito` with:
-
-```bash
---branch full --itsme-db "$HOME/../databases/itsme_db"
-```
-
-The default ITSME command prefix uses `~/bin/ITSME/itsme.v2.sh` in its `itsme`
-environment. ITSME failures are recorded but do not suppress the mitochondrial
-fallback stages. `--no-assembly` can be combined with either branch.
-
 ## Runtime and restart controls
 
 | Option | Default / effect |
@@ -517,7 +211,7 @@ fallback stages. `--no-assembly` can be combined with either branch.
 | `--keep-intermediates` | Preserve full stage work for debugging/retries; default exports essentials and deletes scratch files. |
 | `--only-sample` | Run one sample from the sheet, preserving other saved cohort entries. |
 | `--dry-run` | Show planned command arrays without launching external tools. |
-| `--env-root` | `/home/ark/miniconda3/envs`; select existing environments automatically under this root. |
+| `--env-root` | `$(conda info --base)/envs`; select existing environments automatically under this root. |
 | `--conda` | Optional Conda executable override; the matching Miniconda executable is preferred. |
 
 Timeouts are per invocation, not a guaranteed total run ceiling. Child processes in
@@ -589,13 +283,13 @@ fabricated. Unresolved, non-target and partial candidates retain their true stat
 | `cohort_its_loci.csv` | One row per reported complete ITSME locus: ITS cassette/region lengths, full locus length and consensus taxonomy. |
 | `environment_selection.tsv`, `.json` | Selected stage environments and other matching installations; generated automatically when no explicit config is supplied. |
 | `cohort_gene_recovery.csv` | Per-gene reference coverage and identity for each sample's selected candidate. |
-| `SAMPLE/MitoLooper/best_sequence.fasta` | Best single contiguous candidate, potentially partial or unresolved; always read its summary. |
+| `SAMPLE/*/best_sequence.fasta` | Best single contiguous candidate, potentially partial or unresolved; always read its summary. |
 | `recovery_policy.json` | Active recovery mode, linear ranking, WGS deadline and assembly-disable setting. |
 | `acceptance_policy.json` | Strict acceptance checks and thresholds; these gate stopping only in explicit legacy acceptance mode. |
-| `SAMPLE/MitoLooper/accepted_candidate.fasta` | Candidate that met the selected stopping policy; may be incomplete or unclosed under relaxed settings. |
-| `SAMPLE/MitoLooper/circular_target_candidate.fasta` | Written only for candidates passing circularity, reference gene recovery and COI target checks. |
+| `SAMPLE/*/accepted_candidate.fasta` | Candidate that met the selected stopping policy; may be incomplete or unclosed under relaxed settings. |
+| `SAMPLE/*/circular_target_candidate.fasta` | Written only for candidates passing circularity, reference gene recovery and COI target checks. |
 | `SAMPLE/final/summary.json` | Selection, evidence, statuses and caveats. |
-| `SAMPLE/MitoLooper/annotation_summary.json` | MITOS2 GFF feature counts and reported gene labels. |
+| `SAMPLE/*/annotation_summary.json` | MITOS2 GFF feature counts and reported gene labels. |
 | `SAMPLE/final/gene_recovery.csv` | CDS/rRNA homology recovery against the curated reference; CDS lengths are amino acids, rRNA lengths are nucleotides. |
 | `SAMPLE/candidates.tsv` | All assessed candidate paths, gene recovery and taxonomic/circularity decisions. |
 | `SAMPLE/candidates/*/bold_hits.tsv` | Raw COI BLAST alignments. |
@@ -603,8 +297,8 @@ fabricated. Unresolved, non-target and partial candidates retain their true stat
 | `SAMPLE/candidates/*/assessment.json` | Per-candidate reference-gene, ambiguity and circularity evidence. |
 | `SAMPLE/stages.tsv`, `stages.json` | Every attempted, cached, skipped, failed or timed-out stage. |
 | `SAMPLE/logs/` | Exact commands and native program output. |
-| `SAMPLE/MitoLooper/wgs_sampling.json` | Requested and actual assembly subset sizes, if sampling was enabled. |
-| `SAMPLE/MitoLooper/mitos_*` | MITOS2 final annotation/sequence files and a GFF-derived feature TSV. |
+| `SAMPLE/*/wgs_sampling.json` | Requested and actual assembly subset sizes, if sampling was enabled. |
+| `SAMPLE/*/mitos_*` | MITOS2 final annotation/sequence files and a GFF-derived feature TSV. |
 | `SAMPLE/ITSME/*` | ITSME final FASTAs, tables and graphs, in standalone or combined mode. |
 | `SAMPLE/final/outputs_manifest.tsv` | Retained output inventory and original source paths. |
 | `SAMPLE/cleanup.json`, `cleanup_removed.tsv` | Compaction statistics and removed intermediate paths. |
@@ -634,7 +328,7 @@ They exercise the controller using synthetic data and CLI doubles: method orderi
 early stopping, annotation timing, WGS fallbacks, target conflicts, safe seed reuse,
 resume rules, paired subsampling, junction checks, no-assembly mode and child-process
 timeouts. They do not benchmark real assembler recovery or validate tool/database
-compatibility on TheBelly. Start with one sample (`--only-sample W30877`) and inspect
+compatibility in your environment. Start with one sample (`--only-sample W30877`) and inspect
 native logs and biological outputs before the complete batch.
 
 ## Primary documentation used for tool interfaces
@@ -648,45 +342,5 @@ native logs and biological outputs before the complete batch.
 - BOLD reference packages: https://boldsystems.org/data/data-packages/
 - Minimap2: https://github.com/lh3/minimap2
 
-The shipped package contains orchestration code and your original legacy scripts;
-third-party programs, reference databases and sample biological metadata are not
-bundled.
-
-
-
-
-
-## Export ITS candidates
-
-Run this after updating MITSscan to refresh an inactive cohort without rerunning
-assembly. Use the same command for older outputs. Keep the complete run directory.
-
-```bash
-bash refresh_reports.sh /path/to/run
-```
-
-The dashboard counts ambiguous bases in the selected mitochondrial assembly
-and each distinct ITS1–5.8S–ITS2 sequence. The total includes Ns and other
-non-ACGT symbols, counted separately and ignoring case. N positions are
-1-based and inclusive within the selected sequence. Expand the full rDNA
-locus to check the representative including its flanks. A dash means that
-the sequence is unavailable. Zero means the sequence was checked.
-
-`cohort_its_loci.csv` includes `its_ambiguous_bp`, `its_n_bp`,
-`its_other_ambiguous_bp` and `its_longest_n_run_bp`. To update saved
-reports using retained FASTAs, run `bash refresh_reports.sh RUN_DIR`.
-
-* cohort_ITS.fasta contains distinct complete ITS candidates from successful runs.
-  IDs combine sample and representative. Multiple taxa can occur in one library.
-* Each sample's ITSME/unique_ITS.fasta and ITSME/ITS_sources.tsv connect
-  representatives to the original contigs, paths, node order and taxonomies.
-* The dashboard and cohort_its_loci.csv count identical oriented ITS cassettes
-  once within each library. The member_count column counts the original records.
-  Missing sequence data stays separate. Near matches are never collapsed.
-* Report refresh preserves existing native files. Previously discarded evidence
-  cannot be reconstructed. New compact runs retain graph validation files and
-  source paths, including alternative reconstructions with identical ITS.
-
-Before GenBank submission, select the correct specimen sequence, review ambiguous
-calls, confirm specimen metadata and inspect the portal's ITSx annotation.
-The cohort FASTA includes all taxa and is intended for review.
+The repository includes the controller. Use the installer for third-party tools,
+prepare references separately, and supply your own sample metadata.

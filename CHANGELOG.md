@@ -1,3 +1,9 @@
+# Installation and usage
+
+- Select `its`, `mito` or `both` during installation. Add `--with-envs` to create missing Conda environments.
+- Discover the Conda location at runtime and support a custom environment root.
+- Use one installation guide and portable reference paths for all modes.
+
 # Documentation and branding - 2026-12-13
 
 - Use MITSscan as the project name in the README, manual, CLI descriptions and
@@ -19,7 +25,7 @@
 - Summarize NOVOPlasty native debug counters and final logged contigs alongside
   downloadable logs.
 - Add a code setup entry point that fetches the separately maintained ITSME
-  dependency beside Tortuga and reuses existing installations. Document the
+  dependency beside MITSscan and reuses existing installations. Document the
   wrapper architecture and preserve custom script overrides.
 
 # 2.6.0 - 2026-12-05
@@ -111,7 +117,7 @@
 - Add a database installation guide with download/preparation commands for ITSME,
   GetOrganelle animal_mt, MITOS refseq89m (including its checksum), annotated NCBI
   mitochondrial GenBank records and BOLD COI/taxonomy. Link it from installation
-  instructions and update Belly paths and hierarchy defaults.
+  instructions and update example paths and hierarchy defaults.
 
 - Restore observed COI reference names when older evidence lacks scores or the
   confirmation filter retained no hits. Read saved alignments and selectively
@@ -193,7 +199,7 @@
 
 # 2.1.0 - 2026-11-14
 
-- Standardize every processed sample with ITSME/ and MitoLooper/ branch folders
+- Standardize every processed sample with ITS and mitochondrial output folders
   and explicit statuses, even when a branch is disabled, fails or has no reference.
   Keep shared provenance/QC/logs and support migration of older compact flat output.
 - Default automatic reference selection to annotated hierarchy matching through
@@ -212,7 +218,7 @@
 
 - Fix an overly strict cleanup prerequisite: missing batch last_invocation.json
   no longer prevents compacting individually completed samples in an inactive
-  or interrupted batch. Recognize ordinary Tortuga sample checkpoints instead.
+  or interrupted batch. Recognize ordinary MITSscan sample checkpoints instead.
 - Preserve the active-controller lock guard. Skip unfinished/planned samples,
   unstarted manifest entries and stale summaries from interrupted retries.
 - Retain the shared BOLD index unless the batch completion record and individual
@@ -299,7 +305,7 @@
 # 2.0.3 - 2026-11-09
 
 - Added automatic local GenBank reference selection from target_taxon; explicit
-  reference_gb overrides remain supported. Default collection: ~/NOAA/mitos_genbank.
+  reference_gb overrides remain supported. The controller now defaults to ~/databases/mitsscan/mitos_genbank.
 - Match exact organism/lineage first, then allow a recorded same-genus fallback;
   --reference-match exact disables that fallback. No silent cross-genus fallback.
 - Validate animal mitochondrial identity and CDS/rRNA annotations; apply genome
@@ -317,7 +323,7 @@
 
 # 2.0.2 - 2026-11-07
 
-- Added `pipeline_controller.sh` with `--pipeline itsme`, `mitolooper`, or `both`.
+- Added `pipeline_controller.sh` with `--pipeline its`, `mito`, or `both`.
 - Standalone ITSME mode processes FASTQ pairs without mitochondrial references,
   BOLD, MITOS2 models, or a required sample sheet. Its native outputs are retained.
 - Combined mode uses the existing integrated ordering so ITSME runs once per sample.
@@ -330,7 +336,7 @@
 # 2.0.1 - 2026-11-07
 
 - Made environment selection automatic during execution. No configuration-generation
-  step or manual activation is required for the standard TheBelly launcher.
+  step or manual activation is required for the standard launcher.
 - The launcher starts its Python controller in `itsme`; each stage runs in its own
   selected Conda environment through an absolute prefix.
 - The first available installation wins. Code comments and runtime reports record
@@ -343,10 +349,10 @@
 
 ## Existing-environment setup update
 
-- Added `configure_belly.py` to discover existing executables and write a config
+- Added environment discovery to discover existing executables and write a config
   using absolute Conda environment prefixes, including actual NOVOPlasty entry points.
 - Added bounded discovery of likely existing reference locations and an audit report.
-- Added `BELLY_SETUP.md` with server-specific install/reuse requirements and trial/batch commands.
+- Added setup and reuse instructions for existing installations.
 - Added four setup-helper tests; the core workflow is unchanged.
 
 - Replaced the old two-method looper with a sequential proposal-driven controller.

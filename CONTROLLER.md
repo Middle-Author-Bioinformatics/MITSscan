@@ -1,6 +1,6 @@
-# One controller for ITSME, MitoLooper, or both
+# One controller for ITSME, MitoMine, or both
 
-Version 2.1.0 standardizes sample ITSME/ and MitoLooper/ outputs and defaults
+Version 2.1.0 standardizes sample ITSME/ and mitochondrial outputs and defaults
 to hierarchical local reference selection. See
 [REFERENCE_SELECTION.md](REFERENCE_SELECTION.md) for the current
 algorithm, fallback safeguards and migration behavior.
@@ -17,8 +17,8 @@ explicit annotation-policy alternatives.
 For an existing inactive run, after updating MITSscan:
 
 ```bash
-bash /home/ark/MAB/bin/MITSscan/annotate_existing.sh \
-  /home/ark/MAB/NOAA/CA_intertidal/both_results_v210_hierarchy \
+bash ./annotate_existing.sh \
+  $HOME/project/results/both \
   --recheck-bold
 ```
 
@@ -51,8 +51,8 @@ build it automatically.
 For existing output, after merging the PR and pulling MITSscan:
 
 ```bash
-bash /home/ark/MAB/bin/MITSscan/build_dashboard.sh \
-  /home/ark/MAB/NOAA/CA_intertidal/both_results_v210_hierarchy
+bash ./build_dashboard.sh \
+  $HOME/project/results/both
 ```
 
 This only writes dashboard.html and refuses active runs. See DASHBOARD.md for
@@ -69,10 +69,10 @@ Taxonomy comes from ITSME evidence; expected target names are not predictions.
 Existing completed results need only a reporting refresh, after updating MITSscan:
 
 ```bash
-git -C /home/ark/MAB/bin/MITSscan pull --ff-only
+git -C . pull --ff-only
 
-bash /home/ark/MAB/bin/MITSscan/refresh_reports.sh \
-  /home/ark/MAB/NOAA/CA_intertidal/both_results_v210_hierarchy
+bash ./refresh_reports.sh \
+  $HOME/project/results/both
 ```
 
 This does not run analysis or cleanup. It refuses active runs and skips unfinished
@@ -82,7 +82,7 @@ automatically, with or without compact cleanup.
 ## Compact outputs by default (2.1.0)
 
 Completed samples export client deliverables into `OUT/SAMPLE/ITSME/` and
-`OUT/SAMPLE/MitoLooper/` and
+`OUT/SAMPLE/*/` and
 remove generated stage work files automatically. This includes samples with
 failed mitochondrial recovery/WGS: their actual status and logs are retained.
 Cleanup does not rerun tools, change acceptance criteria or turn failures into
@@ -91,9 +91,9 @@ successful biological recovery.
 | Retained location | Contents |
 | --- | --- |
 | `SAMPLE/ITSME/*.fasta`, `.csv`, `.tsv` | Native ITSME final sequences, master/partial summaries and annotation/support tables, in the same sample tree as mito outputs. |
-| `SAMPLE/MitoLooper/mitos_*` | Native MITOS2 sequences, GFF/GenBank/BED products when present, plus `mitos_result_features.tsv` generated from the GFF. |
-| `SAMPLE/MitoLooper/*_assembly_graph*.fastg`, `.gfa`; `SAMPLE/ITSME/*graph*` | Final available assembly graphs from ITSME, WGS and recovery tools. |
-| `SAMPLE/MitoLooper/wgs_contigs.fasta`, `wgs_scaffolds.fasta` | Final WGS sequence products when produced; summary flags still identify a failed/timed-out WGS run. |
+| `SAMPLE/*/mitos_*` | Native MITOS2 sequences, GFF/GenBank/BED products when present, plus `mitos_result_features.tsv` generated from the GFF. |
+| `SAMPLE/*/*_assembly_graph*.fastg`, `.gfa`; `SAMPLE/ITSME/*graph*` | Final available assembly graphs from ITSME, WGS and recovery tools. |
+| `SAMPLE/*/wgs_contigs.fasta`, `wgs_scaffolds.fasta` | Final WGS sequence products when produced; summary flags still identify a failed/timed-out WGS run. |
 | `SAMPLE/final/outputs_manifest.tsv` | Original source path, retained path, product kind and size. |
 | `SAMPLE/qc/`, `SAMPLE/logs/` | QC summaries/HTML and wrapper/native logs, including failures and timeouts. |
 | `SAMPLE/candidates/`, `candidates.tsv`, `stages.*`, `references/`, `run_config.json` | Small assessment, gene/taxon evidence, provenance and checkpoint reports. Candidate FASTA paths are updated to retained final files. |
@@ -124,12 +124,12 @@ retained deliverables cause reuse to fail instead of silently reporting success.
 
 ### Shrink an existing completed run without rerunning analyses
 
-After updating the MITSscan files, run this on TheBelly for the output directory
+After updating the MITSscan files, run this for the output directory
 shown in your earlier command:
 
 ```bash
-bash /home/ark/MAB/bin/MITSscan/compact_outputs.sh \
-  /home/ark/MAB/NOAA/CA_intertidal/both_results_v205
+bash ./compact_outputs.sh \
+  $HOME/project/results/both
 ```
 
 An optional preview uses the same command with `--dry-run`. Specify the actual
@@ -257,40 +257,15 @@ Annotation, genome length and genetic-code checks still apply. Conflicting codes
 at the closest rank require an explicit `mt_code`; the pipeline then uses
 reference-independent recovery instead of guessing. See REFERENCE_SELECTION.md.
 
-Merge the PR, then update the existing Belly checkout:
+## Run modes
 
-```bash
-git -C /home/ark/MAB/bin/MITSscan pull --ff-only
-```
-
-Run both branches from scratch into a new output directory:
-
-```bash
-bash /home/ark/MAB/bin/MITSscan/pipeline_controller.sh \
-  --pipeline both \
-  -i /home/ark/MAB/NOAA/CA_intertidal/raw_reads \
-  --samples /home/ark/MAB/NOAA/CA_intertidal/CA_intertidal_samples_full_taxonomy.tsv \
-  --genbank-dir /home/ark/MAB/NOAA/mitos_genbank \
-  --bold-fasta /home/ark/MAB/NOAA/BOLD/prepared_fixed/coi.fasta \
-  --bold-metadata /home/ark/MAB/NOAA/BOLD/prepared_fixed/metadata.tsv \
-  --mitos-refdir /home/ark/MAB/NOAA/mitos_data \
-  --mitos-refseqver refseq89m \
-  --itsme-db /home/ark/databases/itsme_db \
-  --sensitivity 2 \
-  --validation-timeout 120 \
-  -t 32 -m 200 \
-  -o /home/ark/MAB/NOAA/CA_intertidal/both_results_v210_hierarchy
-```
-
-Run `pipeline_controller.sh` from `base`; environment switching is automatic.
-The required selector is `--pipeline itsme`, `--pipeline mitolooper`, or
-`--pipeline both`. An input directory can be supplied with `-i` / `--input-dir`
-or as the positional argument. Samples run sequentially.
+See [installation](docs/installation.md) and [commands for all three modes](docs/usage.md).
+The public command is `./mitsscan --pipeline its|mito|both`. Choose one mode.
 
 | Selector | What runs | Reference requirements |
 | --- | --- | --- |
-| `itsme` | ITSME nuclear 18S/ITS/28S recovery only | Existing ITSME rRNA database root; no BOLD, mitochondrial references, MITOS models, or sample sheet required. |
-| `mitolooper` | Initial mito recovery, MITOS2 for the best retained candidate, optional WGS assembly and mito fallback | Same mitochondrial sample sheet, BOLD and MITOS2 references as MitoLooper. ITSME is not called. |
+| `its` | ITSME nuclear 18S/ITS/28S recovery only | Existing ITSME rRNA database root; no BOLD, mitochondrial references, MITOS models, or sample sheet required. |
+| `mito` | Initial mito recovery, MITOS2 for the best retained candidate, optional WGS assembly and mito fallback | Same mitochondrial sample sheet, BOLD and MITOS2 references as MitoMine. ITSME is not called. |
 | `both` | Initial mito recovery/annotation, then ITSME once, then WGS and post-WGS mito fallback if enabled/needed | All mitochondrial references plus the ITSME rRNA root. |
 
 `both` uses the integrated workflow rather than launching two independent full
@@ -298,50 +273,6 @@ pipelines. ITSME therefore runs once per sample in the intended position, before
 WGS. Its failure is reported while mitochondrial fallback can continue. All mode
 selectors preserve per-stage environment choices and notes about other relevant
 Conda installations.
-
-## ITSME only: your current reads
-
-```bash
-bash ~/bin/MitoGenomeScanner/pipeline_controller.sh \
-    --pipeline itsme \
-    -i /home/ark/MAB/NOAA/CA_intertidal/raw_reads \
-    -o /home/ark/MAB/NOAA/CA_intertidal/itsme_results \
-    -t 60 -m 200
-```
-
-With this selector, the default rRNA database is
-`/home/ark/databases/itsme_db`, as listed in your server output. Override it with
-`--itsme-db /actual/path` or the `ITSME_DB` environment variable. The default
-script is `~/bin/ITSME/itsme.v2.sh`; override with `--itsme-script` if needed.
-No mitochondrial metadata columns are read. If `--samples` is provided in this
-mode, only its `sample` column is used to select names from the FASTQ directory.
-
-`--sensitivity 2` is the default ITSME preset; 1 and 3 are also supported. This
-setting affects only ITSME, including when `--pipeline both` is selected.
-
-## MitoLooper only or both
-
-Use your actual reference paths in place of the capitalized placeholders:
-
-```bash
-bash ~/bin/MitoGenomeScanner/pipeline_controller.sh \
-    --pipeline both \
-    -i /home/ark/MAB/NOAA/CA_intertidal/raw_reads \
-    --samples ~/bin/MitoGenomeScanner/samples.tsv \
-    --bold-fasta /PATH/TO/bold/coi.fasta \
-    --bold-metadata /PATH/TO/bold/metadata.tsv \
-    --mitos-refdir /PATH/TO/mitos_data \
-    --mitos-refseqver refseq89m \
-    --itsme-db /home/ark/databases/itsme_db \
-  --sensitivity 2 \
-    -o /home/ark/MAB/NOAA/CA_intertidal/both_results \
-    -t 60 -m 200
-```
-
-For mitochondrial recovery only, change `--pipeline both` to
-`--pipeline mitolooper` and select an appropriate output directory. All other
-mitochondrial options from `mito_looper.sh` remain available. The controller does
-not require a generated configuration file or manual environment activation.
 
 ## Common controls and outputs
 
@@ -364,9 +295,3 @@ with native filenames, including native master/partial summaries and FASTAs.
 cleanup records retain the original working paths for provenance. Standalone
 batches still continue after individual failures and return nonzero on failure.
 With `--keep-intermediates`, the native deep output tree is also retained.
-
-The old `mito_looper.sh` and legacy `--branch mito/full` flags remain available.
-For the new controller, use the single `--pipeline` selector; incompatible legacy
-branch combinations are rejected. No third-party assembly or ITSME installation
-is bundled. The tests use synthetic tool doubles rather than real project analyses.
-

@@ -141,7 +141,7 @@ The following paths are hardcoded and must be updated before running on a new sy
 
 | Script | Variable / location | Default value |
 |---|---|---|
-| `mito_pipeline.sh` | `TRIMMOMATIC_PATH` (line 36) | `/home/ark/bin/Trimmomatic-0.39` |
+| `mito_pipeline.sh` | `TRIMMOMATIC_PATH` (line 36) | `$HOME/bin/Trimmomatic-0.39` |
 | `mito_pipeline.sh` | `MITO2SUMMARY` | resolved from PATH; override with `--mito2summary` |
 | `mito_pipeline.sh` | `AGGREGATE` | resolved from PATH; override with `--aggregate` |
 | `QC_reads.sh` | adapter FASTA path | hardcoded; update before first use |

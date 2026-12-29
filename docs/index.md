@@ -13,18 +13,9 @@ retained sequences, annotations and evidence in a portable HTML dashboard.
 
 Start with [software installation](installation.md), then
 [database preparation](databases.md), then [run an analysis](usage.md).
-Existing Belly installations can reuse their tools and reference data.
 
-Run `./mitsscan` for both pipelines. The legacy `pipeline_controller.sh --pipeline both` command still works.
-Choose `itsme` or `mitolooper` to run a single branch. Read
-[results and interpretation](results.md) before treating a recovered sequence as
-a confirmed species identification or a complete biological genome.
+Select `--pipeline its`, `--pipeline mito`, or `--pipeline both` with
+`./mitsscan`. The same choices apply to `bash install.sh`. Add
+`--with-envs` to install the required software.
 
-The [troubleshooting page](troubleshooting.md) records which reported installation
-issues have code fixes and which biological recovery questions still need data.
-The documentation website is built separately from the offline results dashboard.
-
-
-MITSscan was formerly called Tortuga. Existing checkout directories, command
-names, configuration and result formats remain compatible. ITSME continues to
-be maintained in its separate repository.
+See [results](results.md), [operations](operations.md) and [troubleshooting](troubleshooting.md).

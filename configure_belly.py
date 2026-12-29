@@ -14,6 +14,7 @@ from pathlib import Path
 import re
 import shutil
 import sys
+import subprocess
 import time
 
 # Runtime choice order: the FIRST environment containing the executable wins.
@@ -22,26 +23,38 @@ import time
 # mtGrasp: use mito-mtgrasp first; mtgrasp is another relevant package environment.
 # SPAdes: use itsme first; mito-spades is another relevant package environment.
 # BLAST+: use itsme if present; mito-blast is another relevant package environment.
-# This order follows the first suitable choices in the user's supplied inventory.
+
 SPECS = {
-    "fastp": (["itsme"], ["fastp"]),
-    "minimap2": (["itsme"], ["minimap2"]),
-    "metaspades": (["itsme", "mito-spades"], ["spades.py", "spades"]),
-    "blastn": (["itsme", "mito-blast"], ["blastn"]),
-    "tblastn": (["itsme", "mito-blast"], ["tblastn"]),
-    "makeblastdb": (["itsme", "mito-blast"], ["makeblastdb"]),
+    "fastp": (["itsme", "mito_workflow"], ["fastp"]),
+    "minimap2": (["itsme", "mito_workflow"], ["minimap2"]),
+    "metaspades": (["itsme", "mito_workflow", "mito-spades"], ["spades.py", "spades"]),
+    "blastn": (["itsme", "mito_workflow", "mito-blast"], ["blastn"]),
+    "tblastn": (["itsme", "mito_workflow", "mito-blast"], ["tblastn"]),
+    "makeblastdb": (["itsme", "mito_workflow", "mito-blast"], ["makeblastdb"]),
     "getorganelle": (["getorganelle", "mito-getorganelle"], ["get_organelle_from_reads.py"]),
     "getorganelle_assembly": (["getorganelle", "mito-getorganelle"], ["get_organelle_from_assembly.py"]),
     "mitofinder": (["mito-mitofinder"], ["mitofinder", "MitoFinder", "mitofinder.py"]),
     "mtgrasp": (["mito-mtgrasp", "mtgrasp"], ["mtgrasp.py", "mtgrasp"]),
     "mitos2": (["mito-mitos2", "mitos2"], ["runmitos.py", "runmitos"]),
-    "megahit": (["mito-megahit", "itsme"], ["megahit"]),
+    "megahit": (["mito_workflow", "mito-megahit", "itsme"], ["megahit"]),
 }
 MISSING_NOTE = "Executable not found; inspect environment/package paths before installing"
 
 
+def default_env_root():
+    if os.environ.get('MITO_ENV_ROOT'):
+        return Path(os.environ['MITO_ENV_ROOT']).expanduser()
+    exe = os.environ.get('MITO_CONDA_EXE') or os.environ.get('CONDA_EXE') or shutil.which('conda')
+    if exe:
+        base = subprocess.check_output([exe, 'info', '--base'], text=True).strip()
+        return Path(base)/'envs'
+    return Path(sys.prefix).parent if Path(sys.prefix).parent.name == 'envs' else Path.home()/'.conda/envs'
+
+
 def default_itsme_script():
-    """ITSMito's setup installs ITSME beside the wrapper; keep the legacy fallback."""
+    """MITSscan's setup installs ITSME beside the wrapper; keep the legacy fallback."""
+    if os.environ.get('ITSME_DIR'):
+        return Path(os.environ['ITSME_DIR']).expanduser()/'itsme.v2.sh'
     sibling = Path(__file__).resolve().parent.parent/'ITSME/itsme.v2.sh'
     return sibling if sibling.is_file() else Path.home()/'bin/ITSME/itsme.v2.sh'
 
@@ -164,7 +177,7 @@ def build_config(env_root, conda, itsme_script, branch="mito"):
     if itsme_script.is_file():
         commands["itsme"]=[str(conda),"run","--no-capture-output","-p",str(env_root/"itsme"),"bash",str(itsme_script)]
         rows.append({"tool":"itsme","status":"found","environment":str(env_root/"itsme"),
-                     "entrypoint":str(itsme_script),"alternatives":"","note":"Only used with --branch full"})
+                     "entrypoint":str(itsme_script),"alternatives":"","note":"Used with --pipeline its or both"})
     elif branch=="full":
         rows.append({"tool":"itsme","status":"missing","environment":str(env_root/"itsme"),
                      "entrypoint":str(itsme_script),"alternatives":"","note":"Provide --itsme-script"})
@@ -199,14 +212,14 @@ def runtime_commands(env_root, conda, itsme_script, tools, branch="mito"):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--env-root",type=Path,default=Path("/home/ark/miniconda3/envs"))
+    p.add_argument("--env-root",type=Path,default=default_env_root())
     p.add_argument("--conda",type=Path)
     p.add_argument("--itsme-script",type=Path,default=default_itsme_script())
     p.add_argument("--branch",choices=["mito","full"],default="mito")
     p.add_argument("--no-assembly",action="store_true")
     p.add_argument("--skip-method",action="append",default=[],choices=["novoplasty","getorganelle","getorganelle_assembly","mitofinder","mtgrasp"])
-    p.add_argument("--config-out",type=Path,default=Path("config.belly.json"))
-    p.add_argument("--report-prefix",type=Path,default=Path("belly_audit"))
+    p.add_argument("--config-out",type=Path,default=Path("config.mitsscan.json"))
+    p.add_argument("--report-prefix",type=Path,default=Path("mitsscan_audit"))
     p.add_argument("--reference-root",type=Path,action="append")
     p.add_argument("--no-reference-scan",action="store_true")
     args=p.parse_args()
@@ -237,8 +250,8 @@ def main():
         w.writeheader();w.writerows(rows)
     info={"conda":str(conda),"environment_root":str(args.env_root),"tools":rows,"missing_required":missing}
     if not args.no_reference_scan:
-        roots=args.reference_root or [Path("/home/ark/databases"),Path.home()/".GetOrganelle",
-                                      Path.home()/"bin/mitogenome_pipeline"]
+        roots=args.reference_root or [Path.home()/"databases",Path.home()/".GetOrganelle",
+                                      Path.home()/"databases/mitsscan"]
         info["references"]=reference_inventory(roots)
     Path(str(args.report_prefix)+".json").write_text(json.dumps(info,indent=2)+"\n")
     for row in rows:

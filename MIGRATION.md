@@ -1,4 +1,4 @@
-# Moving from ITSMito to MITSscan
+# Updating an existing MITSscan installation
 
 Keep the existing directory or rename it. Install sibling checkouts with
 `bash install.sh`. This reuses existing sources. Set MITOMINE_DIR during
@@ -18,7 +18,7 @@ MitoMine's Python runtime in every mode. Direct ITSME needs neither repository.
 The new command accepts `--pipeline its`, `mito` or `both` (default).
 Old entry points retain their previous defaults. No change to circle-first
 stopping, acceptance criteria, taxonomic thresholds or recruitment guards.
-The historical MitoLooper directory and internal identifier are intentional.
+Historical directory names and identifiers are retained for resume compatibility.
 Resume uses the original version and normalized options. Keep existing
 result directories in place. Use `bash build_dashboard.sh RUN_DIR` for reports.
 

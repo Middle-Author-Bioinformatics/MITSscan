@@ -48,7 +48,7 @@ ITSME still runs in combined mode.
 If the GetOrganelle animal mitochondrial database is missing, prepare it once:
 
 ```bash
-/home/ark/miniconda3/bin/conda run -p /home/ark/miniconda3/envs/getorganelle \
+conda run -p "${MITO_ENV_ROOT:-$(conda info --base)/envs}/getorganelle" \
   get_organelle_config.py -a animal_mt
 ```
 
@@ -64,7 +64,7 @@ annotation code retain a nonzero batch exit.
 
 ## Outputs and deployment
 
-Each processed sample has `ITSME/` and `MitoLooper/` folders with branch statuses,
+Each processed sample has `ITSME/` and mitochondrial output folders with branch statuses,
 including failures or unrequested branches. Deliverables are FASTAs, annotations,
 tables and assembly graphs. Common `final/summary.json` and
 `final/outputs_manifest.tsv`, QC, logs and reference provenance remain alongside.
@@ -76,13 +76,13 @@ reuses finalized outcomes; use a new output directory to change analysis setting
 Merge the PR, then run:
 
 ```bash
-git -C /home/ark/MAB/bin/MITSscan pull --ff-only
+git -C . pull --ff-only
 ```
 
-See [CONTROLLER.md](controller.md) for the full Belly command with both branches.
+See [CONTROLLER.md](controller.md) for the full command with both branches.
 Existing completed results can be standardized without reassembly:
 
 ```bash
-bash /home/ark/MAB/bin/MITSscan/compact_outputs.sh \
-  /home/ark/MAB/NOAA/CA_intertidal/both_results_v205
+bash ./compact_outputs.sh \
+  $HOME/project/results/both
 ```
