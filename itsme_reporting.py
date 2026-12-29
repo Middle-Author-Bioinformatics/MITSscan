@@ -13,10 +13,12 @@ RANKS = ('domain', 'kingdom', 'phylum', 'class', 'order', 'family', 'genus', 'sp
 ITS_ARRAY_FIELDS = ['itsme_locus_ids','itsme_locus_lengths_bp','itsme_its_lengths_bp','itsme_taxa','itsme_taxonomy_ranks']
 ITS_FIELDS = ['itsme_run_status','itsme_reporting_status','itsme_complete_locus_count',
               'itsme_partial_locus_count',*ITS_ARRAY_FIELDS,'itsme_diagnostic_reason']
+HEALTH_FIELDS = ['n_bp', 'other_ambiguous_bp', 'ambiguous_bp', 'longest_n_run_bp']
 LOCUS_FIELDS = ['sample', 'locus', 'locus_type', 'locus_length_bp', 'its_length_bp',
                 'its1_length_bp', 'five_8s_length_bp', 'its2_length_bp', 'taxon',
                 'taxonomy_rank', 'consensus_taxonomy', 'taxonomy_status', 'source_report',
-                'record_type','source_header','selection_reason','member_count']
+                'record_type','source_header','selection_reason','member_count',
+                *('its_'+field for field in HEALTH_FIELDS)]
 MISSING = {'', 'na', 'n/a', 'none', 'unclassified', 'unresolved', 'unknown'}
 
 
@@ -77,6 +79,7 @@ def interval(value, limit=None):
 
 def group_cassettes(root, rows, mapping, validation):
     """Collapse only literal, complete, oriented ITS strings within this sample."""
+    from assembly_audit import sequence_health
     from report_evidence import fasta_records
     sequences = fasta_records(first_file(root, ['all_complete_ITS.fasta', 'complete_ITS.fasta']))
     sources = {}
@@ -97,6 +100,10 @@ def group_cassettes(root, rows, mapping, validation):
     results = []
     for members in groups.values():
         primary = members[0]
+        cassette = sequences.get(primary['locus'])
+        health = sequence_health(cassette) if cassette else {}
+        primary['health'] = health
+        primary.update({'its_'+field: health.get(field) for field in HEALTH_FIELDS})
         primary['member_count'] = len(members)
         primary['member_ids'] = [row['locus'] for row in members]
         primary['member_sources'] = [
