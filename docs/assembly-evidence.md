@@ -119,15 +119,15 @@ assembly-sequence summary, not read-based phasing or variant-frequency calling.
 ## Refresh an existing completed run
 
 ```bash
-git -C /home/ark/MAB/bin/MITSscan pull --ff-only
-git -C /home/ark/MAB/bin/ITSME pull --ff-only
+git -C . pull --ff-only
+git -C ../ITSME pull --ff-only
 
-bash /home/ark/MAB/bin/MITSscan/refresh_reports.sh \
-  /home/ark/MAB/NOAA/CA_intertidal/both_results_v250_circle_test
+bash ./refresh_reports.sh \
+  $HOME/project/results/both
 
-bash /home/ark/MAB/bin/MITSscan/build_dashboard.sh \
-  /home/ark/MAB/NOAA/CA_intertidal/both_results_v250_circle_test \
-  --bold-metadata /home/ark/MAB/NOAA/BOLD/prepared_fixed/metadata.tsv
+bash ./build_dashboard.sh \
+  $HOME/project/results/both \
+  --bold-metadata "$HOME/databases/mitsscan/bold"/metadata.tsv
 ```
 
 These commands use retained evidence and refresh reporting; they do not rerun

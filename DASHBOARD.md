@@ -98,21 +98,21 @@ mitochondrial and ITS scales. Feature tables, file inventories and COI records
 are collapsed initially to keep the main view simple. Keyboard navigation,
 search by sample/taxon, narrow-screen CSS and print styles are included.
 
-## Build for your existing Belly run
+## Build for your existing run
 
-Merge the dashboard PR and update MITSscan:
+Run from the MITSscan checkout with the output directory of an inactive run.
 
 ```bash
-git -C /home/ark/MAB/bin/MITSscan pull --ff-only
+git -C . pull --ff-only
 
-bash /home/ark/MAB/bin/MITSscan/build_dashboard.sh \
-  /home/ark/MAB/NOAA/CA_intertidal/both_results_v210_hierarchy
+bash ./build_dashboard.sh \
+  $HOME/project/results/both
 ```
 
 This creates:
 
 ```text
-/home/ark/MAB/NOAA/CA_intertidal/both_results_v210_hierarchy/dashboard.html
+$HOME/project/results/both/dashboard.html
 ```
 
 Copy the result directory to your computer and double-click **dashboard.html**.
@@ -160,9 +160,9 @@ it does not load the full reference database into memory or rerun BLAST. An expl
 path can be supplied when the saved path is unavailable:
 
 ```bash
-bash /home/ark/MAB/bin/MITSscan/build_dashboard.sh \
-  /home/ark/MAB/NOAA/CA_intertidal/both_results_v210_hierarchy \
-  --bold-metadata /home/ark/MAB/NOAA/BOLD/prepared_fixed/metadata.tsv
+bash ./build_dashboard.sh \
+  $HOME/project/results/both \
+  --bold-metadata "$HOME/databases/mitsscan/bold"/metadata.tsv
 ```
 
 Names and match metrics are embedded in `dashboard.html` for offline sharing.
@@ -189,7 +189,7 @@ Short segments required by a selected path are kept; unrelated short graphs are
 excluded. Distinct reported ITS taxa are not collapsed into one arbitrary locus.
 
 New compact runs preserve `ITSME/selected_graphs/` and
-`MitoLooper/selected_graphs/` before stage cleanup. These contain reduced GFA
+`selected_graphs/` before stage cleanup. These contain reduced GFA
 graphs and an index of path/sequence evidence. Full source graph exports may be
 removed once every reported sequence in that branch has a preserved subgraph;
 `--keep-intermediates` preserves native work. Old missing source/path files cannot
@@ -271,7 +271,7 @@ exercise automatic generation in standalone/combined and compact/retained modes.
 A DOM-only test exercises sample search/selection, branch/locus switches, gene
 selection, GFA/FASTG displays, zoom buttons, comparison, timeouts and missing
 results, without network access. `jsdom` is an optional development test dependency,
-not required on TheBelly. For visual review, generate illustrative data with
+not required on a production system. For visual review, generate illustrative data with
 `tests/dashboard_fixture.py` and open the resulting report in a real browser.
 This environment blocked local browser rendering; the initial release was checked
 through data and DOM tests, not a completed visual browser review.

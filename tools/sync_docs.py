@@ -4,7 +4,7 @@ import argparse
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGES = {'DATABASES.md':'databases.md','BELLY_SETUP.md':'belly-setup.md',
+PAGES = {'DATABASES.md':'databases.md',
          'DASHBOARD.md':'dashboard.md','ASSEMBLY_EVIDENCE.md':'assembly-evidence.md',
          'REFERENCE_SELECTION.md':'reference-selection.md','CONTROLLER.md':'controller.md',
          'VALIDATION.md':'validation.md','CHANGELOG.md':'releases.md'}
@@ -17,6 +17,8 @@ def render(source):
         path, separator, fragment = destination.partition('#')
         if path in PAGES:
             destination = PAGES[path]+(separator+fragment if separator else '')
+        elif path.startswith('docs/'):
+            destination = destination[5:]
         elif path == 'README.md':
             destination = 'index.md'
         elif not (path.startswith(('https:','http:','mailto:','#')) or not path):

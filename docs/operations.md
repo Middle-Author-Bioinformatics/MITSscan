@@ -3,12 +3,12 @@
 ## Update the report from retained results
 
 ```bash
-bash /home/ark/MAB/bin/MITSscan/refresh_reports.sh \
-  /home/ark/MAB/NOAA/CA_intertidal/both_results_v250_circle_test
+bash ./refresh_reports.sh \
+  $HOME/project/results/both
 
-bash /home/ark/MAB/bin/MITSscan/build_dashboard.sh \
-  /home/ark/MAB/NOAA/CA_intertidal/both_results_v250_circle_test \
-  --bold-metadata /home/ark/MAB/NOAA/BOLD/prepared_fixed/metadata.tsv
+bash ./build_dashboard.sh \
+  $HOME/project/results/both \
+  --bold-metadata "$HOME/databases/mitsscan/bold"/metadata.tsv
 ```
 
 Report refresh writes saved-data summaries and compatible ITS variant alignments.
@@ -19,8 +19,8 @@ the report so relative download links keep working.
 ## Annotate saved mitochondrial candidates
 
 ```bash
-bash /home/ark/MAB/bin/MITSscan/annotate_existing.sh \
-  /home/ark/MAB/NOAA/CA_intertidal/both_results_v250_circle_test
+bash ./annotate_existing.sh \
+  $HOME/project/results/both
 ```
 
 Add `--recheck-bold` only when the COI search/target decision should be repeated.
@@ -35,8 +35,8 @@ or benchmarking; a later HTML rebuild cannot restore deleted source graphs,
 discarded graph paths or an extended log that was never generated.
 
 ```bash
-bash /home/ark/MAB/bin/MITSscan/compact_outputs.sh \
-  /home/ark/MAB/NOAA/CA_intertidal/both_results_v250_circle_test
+bash ./compact_outputs.sh \
+  $HOME/project/results/both
 ```
 
 Cleanup and report-changing helpers respect the active-run lock. Do not bypass

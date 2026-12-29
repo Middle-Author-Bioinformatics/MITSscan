@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run ITSME, MitoLooper, or both using one pipeline selector."""
+"""Run ITSME, MitoMine, or both using one pipeline selector."""
 import sys
 from mito_pipeline import main
 

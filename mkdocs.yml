@@ -29,7 +29,6 @@ nav:
       - Install the software: installation.md
       - Download and prepare databases: databases.md
       - Run an analysis: usage.md
-      - Existing Belly installations: belly-setup.md
   - Results:
       - Files and interpretation: results.md
       - Portable dashboard: dashboard.md

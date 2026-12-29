@@ -1,12 +1,14 @@
 # Files and interpretation
 
-Each sample has `ITSME/` and `MitoLooper/`, regardless of branch success. Start
-with `dashboard.html` at the cohort root and `cohort_summary.csv`.
+Each sample has `ITSME/` and mitochondrial output, regardless of branch success. Start
+with `dashboard.html` at the cohort root and `cohort_summary.csv`. A wildcard
+below matches the retained branch directory. For exact paths, open
+`SAMPLE/final/outputs_manifest.tsv`.
 
 | Result | Where to look |
 | --- | --- |
-| Retained mitochondrial assembly | `SAMPLE/MitoLooper/best_sequence.fasta` |
-| Native mitochondrial annotation | MITOS GFF and feature table under `SAMPLE/MitoLooper/` |
+| Retained mitochondrial assembly | `SAMPLE/*/best_sequence.fasta` |
+| Native mitochondrial annotation | MITOS GFF and feature table under `SAMPLE/*/` |
 | Reported rDNA sequence records | `SAMPLE/ITSME/reported_loci.fasta` |
 | Extracted ITS cassette | `SAMPLE/ITSME/complete_ITS.fasta` |
 | Per-record ITS lengths and observed taxonomy | `cohort_its_loci.csv` |

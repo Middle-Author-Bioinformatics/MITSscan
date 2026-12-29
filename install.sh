@@ -1,57 +1,102 @@
 #!/usr/bin/env bash
-# Bootstrap ITSMito's separately maintained ITS pipeline; reuse existing software.
+# Source-only by default. Conda installations require an explicit opt-in.
 set -euo pipefail
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-MITOMINE_DIR="${MITOMINE_DIR:-$(dirname -- "$SCRIPT_DIR")/MitoMine}"
-MITOMINE_URL="${MITOMINE_URL:-https://github.com/Middle-Author-Bioinformatics/MitoMine.git}"
-ITSME_DIR="$(dirname -- "$SCRIPT_DIR")/ITSME"
-ITSME_URL="https://github.com/Middle-Author-Bioinformatics/ITSME.git"
-UPDATE_ITSME=false
-while [[ $# -gt 0 ]]; do
+here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+parent="$(dirname -- "$here")"
+its_dir="${ITSME_DIR:-$parent/ITSME}"
+mito_dir="${MITOMINE_DIR:-$parent/MitoMine}"
+its_url="https://github.com/Middle-Author-Bioinformatics/ITSME.git"
+mito_url="${MITOMINE_URL:-https://github.com/Middle-Author-Bioinformatics/MitoMine.git}"
+pipeline=both
+envs=false
+update_its=false
+update_mito=false
+die() { echo "ERROR: $*" >&2; exit 1; }
+while (($#)); do
     case "$1" in
-        --itsme-dir|--itsme-url)
-            [[ $# -ge 2 && -n "$2" ]] || { echo "ERROR: $1 requires a value" >&2; exit 2; }
-            if [[ "$1" == --itsme-dir ]]; then ITSME_DIR="$2"; else ITSME_URL="$2"; fi
+        --pipeline|--itsme-dir|--itsme-url)
+            [[ $# -ge 2 && -n "$2" ]] || die "$1 needs a value"
+            case "$1" in
+                --pipeline) pipeline="$2" ;;
+                --itsme-dir) its_dir="$2" ;;
+                --itsme-url) its_url="$2" ;;
+            esac
             shift 2 ;;
-        --update-itsme) UPDATE_ITSME=true; shift ;;
+        --with-envs) envs=true; shift ;;
+        --update-itsme) update_its=true; shift ;;
+        --update) update_its=true; update_mito=true; shift ;;
         -h|--help)
-            echo "Usage: bash install.sh [--itsme-dir PATH] [--update-itsme]"
-            echo "Clones missing ITSME and MitoMine beside MITSscan; existing installations are reused."
-            echo "--update-itsme requests a fast-forward update of a clean Git checkout."
-            echo "Conda software and databases follow README.md and DATABASES.md."
+            cat <<'HELP'
+Usage: bash install.sh [--pipeline its|mito|both] [--with-envs] [--update]
+Fetch selected sources (default both). All modes use the MitoMine runtime.
+--with-envs creates missing Conda environments. Existing environments are reused.
+--update fast-forwards selected checkouts. --update-itsme updates ITSME only.
+--itsme-dir PATH and --itsme-url URL override the ITSME checkout or remote.
+See DATABASES.md for reference setup.
+HELP
             exit 0 ;;
-        *) echo "ERROR: Unknown option: $1" >&2; exit 2 ;;
+        *) die "Unknown option: $1" ;;
     esac
 done
-command -v git >/dev/null || { echo "ERROR: git is required" >&2; exit 1; }
-if [[ -f "$ITSME_DIR/itsme.v2.sh" ]]; then
-    if "$UPDATE_ITSME"; then
-        [[ -e "$ITSME_DIR/.git" ]] || { echo "ERROR: Existing ITSME is not a Git checkout" >&2; exit 1; }
-        [[ -z "$(git -C "$ITSME_DIR" status --porcelain --untracked-files=no)" ]] || { echo "ERROR: ITSME has local changes; nothing updated" >&2; exit 1; }
-        git -C "$ITSME_DIR" pull --ff-only
+case "$pipeline" in its|mito|both) ;; *) die "Choose --pipeline its, mito or both" ;; esac
+command -v git >/dev/null || die "git is required"
+if "$envs"; then
+    conda_bin="${MITO_CONDA_EXE:-${CONDA_EXE:-$(type -P conda || true)}}"
+    [[ -x "$conda_bin" ]] || die "Install Conda first or set MITO_CONDA_EXE"
+    base="$("$conda_bin" info --base)"
+    [[ -n "$base" ]] || die "Cannot locate Conda"
+    root="${MITO_ENV_ROOT:-$base/envs}"
+    [[ "$root" = /* ]] || die "Use an absolute MITO_ENV_ROOT"
+fi
+
+checkout() {
+    local name="$1" dir="$2" url="$3" entry="$4" update="$5"
+    if [[ -f "$dir/$entry" ]]; then
+        if "$update"; then
+            [[ -e "$dir/.git" ]] || die "$dir is not a Git checkout"
+            [[ -z "$(git -C "$dir" status --porcelain --untracked-files=no)" ]] || die "$name has local changes"
+            git -C "$dir" pull --ff-only
+        else
+            echo "Reusing $name: $dir"
+        fi
+    elif [[ -e "$dir" || -L "$dir" ]]; then
+        die "Unexpected destination $dir; nothing overwritten"
     else
-        echo "Reusing ITSME: $ITSME_DIR"
+        git clone -- "$url" "$dir"
     fi
-elif [[ -e "$ITSME_DIR" || -L "$ITSME_DIR" ]]; then
-    echo "ERROR: ITSME destination exists without itsme.v2.sh; nothing overwritten: $ITSME_DIR" >&2
-    exit 1
-else
-    git clone -- "$ITSME_URL" "$ITSME_DIR"
+    [[ -f "$dir/$entry" ]] || die "Missing $dir/$entry"
+}
+
+create_env() {
+    local prefix="$root/$1"
+    shift
+    if [[ -d "$prefix/conda-meta" ]]; then
+        echo "Reusing $prefix"
+    elif [[ -e "$prefix" || -L "$prefix" ]]; then
+        die "Unexpected environment path $prefix; nothing overwritten"
+    else
+        "$conda_bin" create --yes --prefix "$prefix" --override-channels \
+            -c conda-forge -c bioconda --strict-channel-priority "$@"
+    fi
+}
+
+if [[ "$pipeline" != mito ]]; then
+    checkout ITSME "$its_dir" "$its_url" itsme.v2.sh "$update_its"
+    echo "ITSME script: $its_dir/itsme.v2.sh (use --itsme-script for a custom location)"
 fi
-[[ -f "$ITSME_DIR/itsme.v2.sh" ]] || { echo "ERROR: ITSME entry point missing" >&2; exit 1; }
-ITSME_DIR="$(cd -- "$ITSME_DIR" && pwd)"
-if [[ -f "$MITOMINE_DIR/mitomine_engine.py" ]]; then
-    echo "Reusing MitoMine: $MITOMINE_DIR"
-elif [[ -e "$MITOMINE_DIR" || -L "$MITOMINE_DIR" ]]; then
-    echo "ERROR: Existing MitoMine path has no engine; nothing overwritten" >&2
-    exit 1
-else
-    git clone -- "$MITOMINE_URL" "$MITOMINE_DIR"
+checkout MitoMine "$mito_dir" "$mito_url" mitomine_engine.py "$update_mito"
+if "$envs"; then
+    if [[ "$pipeline" != mito ]]; then
+        create_env itsme python=3.11 'biopython>=1.83' bowtie2 'samtools>=1.15' bcftools \
+            spades 'blast>=2.14' itsx bbmap trimmomatic flash2 pigz seqkit
+    fi
+    if [[ "$pipeline" != its ]]; then
+        create_env mito_workflow python=3.11 'biopython>=1.83' 'blast>=2.14' fastp spades megahit minimap2
+        create_env mito-novoplasty novoplasty perl
+        create_env getorganelle getorganelle
+        create_env mito-mitofinder mitofinder
+        create_env mito-mtgrasp mtgrasp
+        create_env mito-mitos2 'mitos>=2'
+    fi
 fi
-[[ -f "$MITOMINE_DIR/mitomine_engine.py" ]] || { echo "Missing MitoMine engine" >&2; exit 1; }
-echo "MITSscan controller: $SCRIPT_DIR"
-echo "ITSME pipeline: $ITSME_DIR/itsme.v2.sh"
-if [[ -e "$ITSME_DIR/.git" ]]; then git -C "$ITSME_DIR" rev-parse HEAD; fi
-echo "Reuse existing Conda environments, or install software as described in README.md."
-echo "Prepare reference databases using DATABASES.md."
-echo "For a custom ITSME location, pass --itsme-script $ITSME_DIR/itsme.v2.sh"
+echo "Next: prepare references for $pipeline in DATABASES.md, then run ./mitsscan --pipeline $pipeline --help"
