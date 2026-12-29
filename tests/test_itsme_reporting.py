@@ -187,3 +187,25 @@ def test_legacy_multi_path_and_mixed_taxonomy(tmp_path):
     assert len(records[0]['member_sources']) == 3
     r.refresh_itsme_reports(tmp_path)
     assert (tmp_path/'cohort_ITS.fasta').read_text() == '>SAMPLE__A\nACGT\n'
+
+
+def test_ambiguity_counts_use_selected_sequence_and_exclude_its_flanks(tmp_path):
+    from build_dashboard import build_data
+    root = sample(tmp_path, [locus(k) for k in 'ABCD'])
+    seq = 'aNnRytN' + 'A'*593
+    (root/'ITSME/complete_ITS.fasta').write_text(
+        f'>A\n{seq}\n>B\n{seq.upper()}\n>C\n'+'A'*600+'\n')
+    (root/'ITSME/reported_loci.fasta').write_text('>A\n'+'N'*500+seq+'T'*900+'\n')
+    (root/'final/best_sequence.fasta').write_text(f'>mito\n{seq}\n')
+    data = build_data(tmp_path)['samples'][0]
+    first, clean, missing = data['its']['loci']
+    assert first['member_count'] == 2
+    assert first['health'] == data['mito']['health']
+    assert first['full_health']['ambiguous_bp'] == 505
+    assert first['health']['n_runs'][0] == dict(start=2, end=3, length=2)
+    assert clean['its_ambiguous_bp'] == 0
+    assert missing['its_ambiguous_bp'] is None
+    r.refresh_itsme_reports(tmp_path)
+    rows, _ = r.read_rows(tmp_path/'cohort_its_loci.csv')
+    assert [rows[0]['its_'+key] for key in r.HEALTH_FIELDS] == ['3', '2', '5', '2']
+    assert rows[2]['its_ambiguous_bp'] == ''
