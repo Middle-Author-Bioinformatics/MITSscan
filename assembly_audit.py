@@ -11,10 +11,12 @@ def sequence_health(sequence):
     sequence = sequence.upper()
     runs = [{'start': match.start()+1, 'end': match.end(), 'length': len(match[0])}
             for match in re.finditer('N+', sequence)]
-    return {'length_bp': len(sequence), 'n_bp': sequence.count('N'),
-            'n_percent': round(100*sequence.count('N')/len(sequence), 4) if sequence else 0,
+    n = sequence.count('N')
+    other = sum(base not in 'ACGTN' for base in sequence)
+    return {'length_bp': len(sequence), 'n_bp': n, 'ambiguous_bp': n + other,
+            'n_percent': round(100*n/len(sequence), 4) if sequence else 0,
             'n_runs': runs, 'longest_n_run_bp': max((r['length'] for r in runs), default=0),
-            'other_ambiguous_bp': sum(base not in 'ACGTN' for base in sequence)}
+            'other_ambiguous_bp': other}
 
 
 def path_nodes(description):
