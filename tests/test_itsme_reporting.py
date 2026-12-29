@@ -157,3 +157,33 @@ def test_itsme_timeout_diagnosis_uses_itsme_stage_not_mito_status(tmp_path):
     cells,rows=r.summarize_itsme(root,{**summary(root),'itsme_ok':False})
     assert cells['itsme_run_status']=='timeout'
     assert cells['itsme_diagnostic_reason']=='wall-clock limit'
+
+
+def test_distinct_its_preserves_different_paths_and_single_base_variants(tmp_path):
+    root = sample(tmp_path, [locus('A'), locus('B'), locus('C'), locus('D')])
+    directory = root/'ITSME'
+    (directory/'complete_ITS.fasta').write_text('>A\nACGT\n>B\nacgt\n>C\nACGA\n')
+    table(directory/'locus_source_map.tsv',
+          [{'locus':'A','source_path':'p1'},{'locus':'B','source_path':'p2'}],
+          ['locus','source_path'])
+    cells, records = r.summarize_itsme(root, summary(root))
+    assert cells['itsme_locus_ids'] == ['A','C','D']
+    assert records[0]['member_ids'] == ['A','B']
+    r.export_distinct(root, records)
+    assert (directory/'unique_ITS.fasta').read_text() == '>A\nACGT\n>C\nACGA\n'
+    assert 'p2' in (directory/'ITS_sources.tsv').read_text()
+    assert '>B' in (directory/'complete_ITS.fasta').read_text()
+
+
+def test_legacy_multi_path_and_mixed_taxonomy(tmp_path):
+    root = sample(tmp_path, [locus('A'), locus('B', consensus_taxonomy='Other')])
+    directory = root/'ITSME'
+    (directory/'complete_ITS.fasta').write_text('>A\nACGT\n>B\nACGT\n')
+    table(directory/'graph_locus_validation.tsv',
+          [{'promoted_locus':'B','path_id':p} for p in ['p1','p2']],
+          ['promoted_locus','path_id'])
+    _, records = r.summarize_itsme(root, summary(root))
+    assert len(records) == 1 and not records[0]['taxon']
+    assert len(records[0]['member_sources']) == 3
+    r.refresh_itsme_reports(tmp_path)
+    assert (tmp_path/'cohort_ITS.fasta').read_text() == '>SAMPLE__A\nACGT\n'

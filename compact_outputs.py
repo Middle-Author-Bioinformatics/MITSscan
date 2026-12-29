@@ -118,7 +118,10 @@ def products(stage):
             output_root=path.parent.name=="output"
             final_graph=(path.name in WGS_PRODUCTS and path.parent.name=="spades")
             qc_report=category=="qc_or_report" and ("qc" in rel.parts or path.name.startswith(("fastp.","multiqc")))
-            if in_final or output_root or final_graph or qc_report:
+            graph_evidence = (path.parent.name == 'graph_paths' and
+                              path.parent.parent.name == 'validation' and
+                              path.suffix in {'.fasta', '.tsv'})
+            if in_final or output_root or final_graph or qc_report or graph_evidence:
                 yield path,label,category
         elif label=="wgs":
             if path.name in WGS_PRODUCTS and path.parent.name=="output":
@@ -399,6 +402,9 @@ def compact_sample(root,remove=True,dry_run=False):
     covered = {'ITSME': {locus for graph in selected_graphs['ITSME'] for locus in graph['loci']},
                'MitoLooper': {locus for graph in selected_graphs['MitoLooper'] for locus in graph['loci']}}
     required = {'ITSME': {locus['locus'] for locus in display['its']['loci']}, 'MitoLooper': {'mitogenome'}}
+    # The displayed representative alone cannot stand in for alternative paths.
+    if any(len(locus.get("member_sources", [])) > 1 for locus in display["its"]["loci"]):
+        required["ITSME"] = set()
     prunable = []
     if remove:
         for row in unique.values():

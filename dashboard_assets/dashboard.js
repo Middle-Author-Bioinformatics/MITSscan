@@ -68,7 +68,7 @@ function mitoIndicator(mito) {
     {kind:'missing',label:'No mitochondrial sequence'};
 }
 function itsIndicator(its) {
-  if (its.count > 0) return {kind:'full',label:`Full-length ITS · ${its.count} complete loci`};
+  if (its.count > 0) return {kind:'full',label:`Full-length ITS · ${its.count} distinct`};
   if (its.partial_count > 0) return {kind:'fragmented',label:`Fragmented ITS · ${its.partial_count} partial loci`};
   return ['failed','timeout'].includes(its.run_status) ? {kind:'failed',label:'ITSME '+its.run_status} :
     {kind:'missing',label:its.run_status === 'not_requested' ? 'ITSME not requested' : 'No ITS sequence'};
@@ -243,17 +243,20 @@ function itsView(sample) {
   const its = sample.its, root = document.createDocumentFragment();
   const index = Math.min(state.locus, Math.max(0, its.loci.length-1)), locus = its.loci[index];
   root.append(metrics([
-    ['Complete records', fmt(its.count)],
+    ['Distinct ITS', fmt(its.count)],
     ['ITS cassette', locus ? fmt(locus.its_length_bp) : '—', 'bp'],
     ['Full rDNA locus', locus ? fmt(locus.locus_length_bp) : '—', 'bp'],
     ['Consensus resolution', locus?.taxonomy_rank ? human(locus.taxonomy_rank) : 'Unknown'],
-    ['Contigs', locus?.sequence ? '1' : '—'],
+    ['Source records', locus ? fmt(locus.member_count || 1) : '—'],
     ['ITS / expected', agreementText(locus?.agreement)]
   ]));
   if (its.loci.length) {
     const select = el('select', {'aria-label': 'Reported ITS locus', onchange: event => {state.locus = Number(event.target.value); renderView();}}, its.loci.map((entry, i) => el('option', {value: i, selected: i === index ? '' : null}, (entry.record_type === 'graph_reconstruction' ? 'Graph locus · ' : 'Contig · ')+entry.locus+(entry.taxon?' · '+entry.taxon:'')+' · '+fmt(entry.locus_length_bp)+' bp')));
     root.append(el('label', {class: 'locus-select'}, 'Sequence record', select));
     root.append(sequenceCaption(locus.locus, locus.selection_reason));
+    if (locus.member_sources?.length > 1) root.append(details('Underlying records and paths', table(
+      ['Record', 'Path', 'Nodes', 'Source taxonomy'], locus.member_sources.map(s =>
+      [s.member, s.source_path || '—', s.node_path || '—', s.consensus_taxonomy || '—']))));
     if (locus.source_header && locus.source_header !== locus.locus) root.append(el('code', {class:'source-header'}, locus.source_header));
   }
   root.append(el('div', {class: 'section-head'}, el('h3', {}, state.mode === 'graph' ? 'rDNA assembly graph' : 'Reconstructed rDNA locus'), viewSwitch([['map', 'Locus map'], ['graph', 'Assembly graph']])));
@@ -275,7 +278,7 @@ function itsView(sample) {
     if (locus.consensus_taxonomy) root.append(el('p', {class: 'lineage'}, el('strong', {}, 'Consensus lineage  '), locus.consensus_taxonomy));
   }
   root.append(el('div', {class: 'file-line'}, link(its.sequence, its.sequence?.name.includes('complete_ITS') ? 'ITS cassette FASTA ↓' : 'rDNA loci FASTA ↓', true), its.cassette_sequence?.href !== its.sequence?.href ? link(its.cassette_sequence, 'ITS cassette FASTA') : null, link(its.summary_file, 'ITSME results table')));
-  if (its.loci.length) root.append(details('Complete sequence records · '+its.loci.length, table(['Record', 'Type', 'ITS bp', 'Full locus bp', 'Consensus taxon', 'Rank'], its.loci.map(entry => [entry.locus, human(entry.record_type), fmt(entry.its_length_bp), fmt(entry.locus_length_bp), entry.taxon, entry.taxonomy_rank]))));
+  if (its.loci.length) root.append(details('Distinct ITS sequences · '+its.loci.length, table(['Record', 'Type', 'ITS bp', 'Full locus bp', 'Consensus taxon', 'Rank'], its.loci.map(entry => [entry.locus, human(entry.record_type), fmt(entry.its_length_bp), fmt(entry.locus_length_bp), entry.taxon, entry.taxonomy_rank]))));
   if (its.variants?.groups?.length) root.append(details('ITS sequence variants', table(['Group','Records','Distinct cassettes','Variable columns','Downloads'], its.variants.groups.map(group => [group.id,group.members.join(', '),fmt(group.distinct_sequences),fmt(group.polymorphic_columns),el('div', {class:'file-line'}, link(group.alignment_file,'Alignment ↓'),link(group.consensus_file,'IUPAC consensus ↓'),group.indels ? 'Indels' : null)]))));
   if (its.files.length) root.append(fileList(its.files)); return root;
 }
