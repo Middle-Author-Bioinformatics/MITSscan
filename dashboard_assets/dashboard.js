@@ -185,6 +185,17 @@ function renderGraph(graphs, host, locus = null, method = '', sources = []) {
   };
   select.addEventListener('change', draw); draw();
 }
+function ambiguityMetrics(health, scope) {
+  return [
+    ['Ambiguous bases', fmt(health?.ambiguous_bp), '', scope],
+    ['N bases', fmt(health?.n_bp), '', health?.longest_n_run_bp ? 'Longest run: '+fmt(health.longest_n_run_bp)+' bp' : ''],
+    ['Other ambiguous bases', fmt(health?.other_ambiguous_bp), '', 'Outside A/C/G/T/N']
+  ];
+}
+function showNRuns(root, health) {
+  if (health?.n_runs?.length) root.append(details('N positions · '+health.n_runs.length+' runs',
+    table(['Start (1-based)','End (inclusive)','N bases'], health.n_runs.map(run => [fmt(run.start),fmt(run.end),fmt(run.length)]))));
+}
 function mitoView(sample) {
   const mito = sample.mito, root = document.createDocumentFragment();
   root.append(metrics([
@@ -193,7 +204,7 @@ function mitoView(sample) {
     [mito.core_genes?.source === 'MITOS annotation' ? 'Annotated core CDS / rRNA' : 'Screened core CDS / rRNA', `${fmt(mito.core_genes?.cds)} / 13 · ${fmt(mito.core_genes?.rrna)} / 2`, '', mito.core_genes?.extra?.length ? 'Additional: '+mito.core_genes.extra.join(', ') : ''],
     ['Recovery method', mito.method ? methodName(mito.method) : '—'],
     ['Contigs', fmt(mito.fragment_count)],
-    ['N bases', fmt(mito.health?.n_bp), '', mito.health?.longest_n_run_bp ? 'Longest run: '+fmt(mito.health.longest_n_run_bp)+' bp' : ''],
+    ...ambiguityMetrics(mito.health, 'Selected mitochondrial assembly'),
     ['Convoluted path', mito.method?.startsWith('getorganelle') ? mito.assembly_evidence?.convoluted === true ? 'Yes' : mito.assembly_evidence?.convoluted === false ? 'No' : 'Not assessed' : 'N/A'],
     ['COI / expected', agreementText(mito.agreement)]
   ]));
@@ -227,7 +238,7 @@ function mitoView(sample) {
     ...lineages.map(lineage => el('p', {class:'coi-hierarchy'}, lineage.split(';').map(name => name.trim()).filter(Boolean).join(' › '))),
     bestHit ? el('small', {}, `${fmt(bestHit.identity)}% identity · ${fmt(bestHit.aligned_bp)} bp${exists(bestHit.coverage)?' · '+fmt(bestHit.coverage*100)+'% coverage':''}`) : null));
   root.append(el('div', {class: 'file-line'}, link(mito.sequence, 'Download mitogenome FASTA ↓', true), link(mito.annotation.file, 'MITOS annotations ↓'), link(sample.summary_file, 'Evidence summary')));
-  if (mito.health?.n_runs?.length) root.append(details('N positions · '+mito.health.n_runs.length+' runs', table(['Start','End','N bases'], mito.health.n_runs.map(run => [fmt(run.start),fmt(run.end),fmt(run.length)]))));
+  showNRuns(root, mito.health);
   if (mito.assembly_evidence?.records?.length) root.append(details('Recovery paths', table(['File','Header','Length','GC %','Repeated nodes','Missing graph nodes','Unique node bp (before overlaps)','Native COI label'], mito.assembly_evidence.records.map(record => [record.file,record.header,fmt(record.length_bp),fmt(record.gc_percent),record.repeated_nodes.join(', ') || 'None',record.missing_graph_nodes ? record.missing_graph_nodes.join(', ') || 'None' : 'Unavailable',fmt(record.unique_node_bp_before_overlaps),record.cox1_annotation === true ? 'Present' : record.cox1_annotation === false ? 'Not found' : 'Unavailable']))));
   if (mito.annotation.features.length) root.append(details(`Annotation table · ${mito.annotation.features.length} feature records`, table(['Gene / feature', 'Type', 'Start', 'End', 'Strand', 'Product'], mito.annotation.features.map(feature => [feature.gene, feature.type, fmt(feature.start), fmt(feature.end), feature.strand, feature.product]))));
   if (mito.reference_genes?.length) root.append(details('Reference gene recovery', table(['Gene', 'Type', 'Detected', 'Coverage'], mito.reference_genes.map(gene => [gene.gene, gene.type, String(gene.screen_pass).toLowerCase() === 'true' ? 'Yes' : 'No', fmt(Number(gene.query_coverage)*100)+'%']))));
@@ -248,12 +259,16 @@ function itsView(sample) {
     ['Full rDNA locus', locus ? fmt(locus.locus_length_bp) : '—', 'bp'],
     ['Consensus resolution', locus?.taxonomy_rank ? human(locus.taxonomy_rank) : 'Unknown'],
     ['Source records', locus ? fmt(locus.member_count || 1) : '—'],
-    ['ITS / expected', agreementText(locus?.agreement)]
+    ['ITS / expected', agreementText(locus?.agreement)],
+    ...ambiguityMetrics(locus?.health, 'ITS1–5.8S–ITS2')
   ]));
   if (its.loci.length) {
     const select = el('select', {'aria-label': 'Reported ITS locus', onchange: event => {state.locus = Number(event.target.value); renderView();}}, its.loci.map((entry, i) => el('option', {value: i, selected: i === index ? '' : null}, (entry.record_type === 'graph_reconstruction' ? 'Graph locus · ' : 'Contig · ')+entry.locus+(entry.taxon?' · '+entry.taxon:'')+' · '+fmt(entry.locus_length_bp)+' bp')));
     root.append(el('label', {class: 'locus-select'}, 'Sequence record', select));
     root.append(sequenceCaption(locus.locus, locus.selection_reason));
+    showNRuns(root, locus.health);
+    if (locus.full_health?.length_bp) root.append(details('Full rDNA locus including flanks',
+      metrics(ambiguityMetrics(locus.full_health, 'Representative locus'))));
     if (locus.member_sources?.length > 1) root.append(details('Underlying records and paths', table(
       ['Record', 'Path', 'Nodes', 'Source taxonomy'], locus.member_sources.map(s =>
       [s.member, s.source_path || '—', s.node_path || '—', s.consensus_taxonomy || '—']))));
@@ -278,7 +293,7 @@ function itsView(sample) {
     if (locus.consensus_taxonomy) root.append(el('p', {class: 'lineage'}, el('strong', {}, 'Consensus lineage  '), locus.consensus_taxonomy));
   }
   root.append(el('div', {class: 'file-line'}, link(its.sequence, its.sequence?.name.includes('complete_ITS') ? 'ITS cassette FASTA ↓' : 'rDNA loci FASTA ↓', true), its.cassette_sequence?.href !== its.sequence?.href ? link(its.cassette_sequence, 'ITS cassette FASTA') : null, link(its.summary_file, 'ITSME results table')));
-  if (its.loci.length) root.append(details('Distinct ITS sequences · '+its.loci.length, table(['Record', 'Type', 'ITS bp', 'Full locus bp', 'Consensus taxon', 'Rank'], its.loci.map(entry => [entry.locus, human(entry.record_type), fmt(entry.its_length_bp), fmt(entry.locus_length_bp), entry.taxon, entry.taxonomy_rank]))));
+  if (its.loci.length) root.append(details('Distinct ITS sequences · '+its.loci.length, table(['Record', 'Type', 'ITS bp', 'Ambiguous bases', 'N bases', 'Other ambiguous bases', 'Full locus bp', 'Consensus taxon', 'Rank'], its.loci.map(entry => [entry.locus, human(entry.record_type), fmt(entry.its_length_bp), fmt(entry.health?.ambiguous_bp), fmt(entry.health?.n_bp), fmt(entry.health?.other_ambiguous_bp), fmt(entry.locus_length_bp), entry.taxon, entry.taxonomy_rank]))));
   if (its.variants?.groups?.length) root.append(details('ITS sequence variants', table(['Group','Records','Distinct cassettes','Variable columns','Downloads'], its.variants.groups.map(group => [group.id,group.members.join(', '),fmt(group.distinct_sequences),fmt(group.polymorphic_columns),el('div', {class:'file-line'}, link(group.alignment_file,'Alignment ↓'),link(group.consensus_file,'IUPAC consensus ↓'),group.indels ? 'Indels' : null)]))));
   if (its.files.length) root.append(fileList(its.files)); return root;
 }

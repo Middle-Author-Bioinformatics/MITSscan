@@ -665,6 +665,17 @@ assembly. Use the same command for older outputs. Keep the complete run director
 bash refresh_reports.sh /path/to/run
 ```
 
+The dashboard counts ambiguous bases in the selected mitochondrial assembly
+and each distinct ITS1–5.8S–ITS2 sequence. The total includes Ns and other
+non-ACGT symbols, counted separately and ignoring case. N positions are
+1-based and inclusive within the selected sequence. Expand the full rDNA
+locus to check the representative including its flanks. A dash means that
+the sequence is unavailable. Zero means the sequence was checked.
+
+`cohort_its_loci.csv` includes `its_ambiguous_bp`, `its_n_bp`,
+`its_other_ambiguous_bp` and `its_longest_n_run_bp`. To update saved
+reports using retained FASTAs, run `bash refresh_reports.sh RUN_DIR`.
+
 * cohort_ITS.fasta contains distinct complete ITS candidates from successful runs.
   IDs combine sample and representative. Multiple taxa can occur in one library.
 * Each sample's ITSME/unique_ITS.fasta and ITSME/ITS_sources.tsv connect

@@ -357,6 +357,7 @@ def collect_sample(sample, root):
             for positions in [interval(native.get(region+'_coordinates'), locus.get('locus_length_bp'))] if positions]
         locus.pop('source_report', None)
         locus['sequence'] = its_nt.get(locus['locus'], '')
+        locus['full_health'] = sequence_health(locus['sequence']) if locus['sequence'] else {}
         for region in locus['regions']:
             region['sequence'] = locus['sequence'][region['start']-1:region['end']]
     graphs = {'ITSME': [], 'MitoLooper': []}
@@ -424,7 +425,7 @@ def collect_sample(sample, root):
     mito['selection_reason'] = selection_reason(summary) if selected_records else ''
     mito['fragment_count'] = len(selected_records) if selected_records else None
     mito['source_record_count'] = best_candidate.get('source_record_count')
-    mito['health'] = sequence_health(''.join(selected_records.values())) if selected_records else {}
+    mito['health'] = sequence_health(mitochondrial_nt) if mitochondrial_nt else {}
     mito['assembly_evidence'] = best_candidate.get('assembly_evidence') or read_json(sample/'MitoLooper'/(mito['method']+'_evidence.json'), warnings)
     evidence_logs = [item for item in logs if mito['method'] and mito['method'] in item['name'].lower()]
     mito['native_logs'] = evidence_logs
