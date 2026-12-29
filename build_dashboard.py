@@ -375,7 +375,7 @@ def collect_sample(sample, root):
     before, after = qsummary.get('before_filtering', {}), qsummary.get('after_filtering', {})
     stages = read_table(sample/'stages.tsv')
     its_sequence = first_file(sample, ['reported_loci.fasta', 'complete_rDNA_loci.fasta', 'complete_ITS.fasta'])
-    its_cassette = first_file(sample, ['complete_ITS.fasta'])
+    its_cassette = first_file(sample, ['unique_ITS.fasta','complete_ITS.fasta'])
     if its_sequence and its_sequence.stat().st_size == 0:
         its_sequence = None
     if its_cassette and its_cassette.stat().st_size == 0:
@@ -507,7 +507,7 @@ def build_data(root, title=None, bold_metadata=None, export_graphs=False):
                          or item['name'] in {'accepted_candidate.fasta', 'best_sequence.fasta', 'circular_target_candidate.fasta'}
                          or item['name'].startswith('mitos_')]
     return {'title': title or root.name, 'built': datetime.now(timezone.utc).isoformat(timespec='seconds'),
-            'samples': samples, 'files': [item for name in ['cohort_summary.csv', 'cohort_its_loci.csv', 'cohort_gene_recovery.csv', 'reference_selection.tsv']
+            'samples': samples, 'files': [item for name in ['cohort_summary.csv', 'cohort_its_loci.csv', 'cohort_gene_recovery.csv', 'cohort_ITS.fasta', 'reference_selection.tsv']
                                         for item in [relative_file(root/name, root)] if item]}
 
 

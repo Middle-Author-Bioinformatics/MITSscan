@@ -16,7 +16,7 @@ ITS_FIELDS = ['itsme_run_status','itsme_reporting_status','itsme_complete_locus_
 LOCUS_FIELDS = ['sample', 'locus', 'locus_type', 'locus_length_bp', 'its_length_bp',
                 'its1_length_bp', 'five_8s_length_bp', 'its2_length_bp', 'taxon',
                 'taxonomy_rank', 'consensus_taxonomy', 'taxonomy_status', 'source_report',
-                'record_type','source_header','selection_reason']
+                'record_type','source_header','selection_reason','member_count']
 MISSING = {'', 'na', 'n/a', 'none', 'unclassified', 'unresolved', 'unknown'}
 
 
@@ -75,6 +75,67 @@ def interval(value, limit=None):
     return (start, end) if start >= 1 and (limit is None or end <= limit) else None
 
 
+def group_cassettes(root, rows, mapping, validation):
+    """Collapse only literal, complete, oriented ITS strings within this sample."""
+    from report_evidence import fasta_records
+    sequences = fasta_records(first_file(root, ['all_complete_ITS.fasta', 'complete_ITS.fasta']))
+    sources = {}
+    for record in mapping:
+        sources.setdefault(record['locus'], []).append(record)
+    mapped = set(sources)
+    for record in validation:
+        key = record.get('promoted_locus')
+        if key and key not in mapped and record.get('path_id'):
+            # Older compact runs may have validation but no node map.
+            sources.setdefault(key, []).append({'source_path':record['path_id'], 'path_status':record.get('path_status','')})
+    groups = {}
+    for row in rows:
+        locus = row['locus']
+        sequence = sequences.get(locus)
+        key = ('sequence', sequence) if sequence else ('unknown', locus)
+        groups.setdefault(key, []).append(row)
+    results = []
+    for members in groups.values():
+        primary = members[0]
+        primary['member_count'] = len(members)
+        primary['member_ids'] = [row['locus'] for row in members]
+        primary['member_sources'] = [
+            dict(member=row['locus'], source_path=source.get('source_path',''),
+                 node_path=source.get('node_path',''), path_status=source.get('path_status',''),
+                 consensus_taxonomy=row['consensus_taxonomy'])
+            for row in members for source in sources.get(row['locus'], [{}])]
+        if len({row['consensus_taxonomy'] for row in members}) > 1:
+            primary.update(taxon='', taxonomy_rank='', consensus_taxonomy='',
+                           observed_taxonomy={}, taxonomy_status='mixed_source_taxonomy')
+            primary['selection_reason'] += ' Identical ITS with different source assignments. See membership table.'
+        results.append(primary)
+    return results
+
+
+def export_distinct(sample, loci):
+    from compact_outputs import table
+    from report_evidence import fasta_records
+    directory = sample/'ITSME'
+    if not directory.is_dir() or directory.is_symlink():
+        return
+    sequences = fasta_records(first_file(sample, ['all_complete_ITS.fasta','complete_ITS.fasta']))
+    records = []
+    for row in loci:
+        name = row['locus']
+        if sequences.get(name):
+            records.append(f">{name}\n{sequences[name]}\n")
+    path = directory/'unique_ITS.fasta'
+    tmp = directory/'unique_ITS.fasta.tmp'
+    if path.is_symlink() or tmp.is_symlink():
+        raise ValueError('Refusing linked ITS export')
+    tmp.write_text(''.join(records))
+    tmp.replace(path)
+    table(directory/'ITS_sources.tsv',
+          [dict(representative=row['locus'], **source)
+           for row in loci for source in row['member_sources']],
+          ['representative','member','source_path','node_path','path_status','consensus_taxonomy'])
+
+
 def summarize_itsme(root, summary):
     """Return cohort cells and one row per complete locus; never infer taxonomy from the target."""
     root = Path(root)
@@ -95,7 +156,7 @@ def summarize_itsme(root, summary):
         cells['itsme_reporting_status'] = 'not_requested'
         cells['itsme_run_status'] = 'not_requested'
         return cells, []
-    report = first_file(root, ['master_summary.csv', 'master_summary.tsv'])
+    report = first_file(root, ['all_locus_records.tsv','master_summary.csv', 'master_summary.tsv'])
     if report is None:
         if summary.get('itsme_ok') is False:
             cells['itsme_reporting_status'] = 'failed_no_report'
@@ -170,6 +231,7 @@ def summarize_itsme(root, summary):
                                        for candidate in RANKS if present(row.get('consensus_'+candidate) or tax.get('consensus_'+candidate))}
         if rank and name:
             detail['observed_taxonomy'].setdefault(rank, name)
+    results = group_cassettes(root, results, mapping, validation)
     cells.update(itsme_complete_locus_count=len(results),
                  itsme_reporting_status=('available_from_failed_run' if summary.get('itsme_ok') is False else
                                          'available' if results else 'no_complete_loci'))
@@ -195,6 +257,8 @@ def refresh_itsme_reports(root):
         from its_variants import write_variants
         write_variants(sample, summary)
         cells, details = summarize_itsme(sample, summary)
+        if summary.get('pipeline') != 'mitolooper':
+            export_distinct(sample, details)
         summary.update(cells)
         atomic_json(path, summary)
         mito = sample/'MitoLooper/summary.json'
@@ -220,6 +284,22 @@ def refresh_itsme_reports(root):
         summaries[summary.get('sample', sample.name)] = summary
         updates[summary.get('sample', sample.name)] = cells
         loci.extend(details)
+    # Include every candidate, with sample-qualified IDs. No automatic species labels.
+    path = root/'cohort_ITS.fasta'
+    temp = root/'cohort_ITS.fasta.tmp'
+    if path.is_symlink() or temp.is_symlink():
+        raise ValueError('Refusing linked cohort ITS export')
+    with temp.open('w') as output:
+        for name in sorted(summaries):
+            if Path(name).name != name or name in ('', '.', '..'):
+                raise ValueError('Invalid sample identifier')
+            source = root/name/'ITSME'/'unique_ITS.fasta'
+            if (not source.parent.is_symlink() and source.is_file() and not source.is_symlink()
+                    and summaries[name].get('itsme_run_status') == 'completed'):
+                with source.open() as handle:
+                    for line in handle:
+                        output.write('>'+name+'__'+line[1:] if line.startswith('>') else line)
+    temp.replace(path)
     cohort = root/'cohort_summary.csv'
     if cohort.exists():
         rows, fields = read_rows(cohort)
@@ -268,7 +348,7 @@ def main(argv=None):
         except BlockingIOError:
             parser.error('The pipeline is still running; reports were not changed. Retry after it stops.')
         samples, loci = refresh_itsme_reports(root)
-    print(f'Updated ITS reporting for {samples} completed samples ({loci} complete loci); no analyses or cleanup ran.')
+    print(f'Updated ITS reporting for {samples} completed samples ({loci} ITS representatives); no analyses or cleanup ran.')
     return 0
 
 

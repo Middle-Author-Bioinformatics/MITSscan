@@ -655,3 +655,27 @@ bundled.
 
 
 
+
+## Export ITS candidates
+
+Run this after updating MITSscan to refresh an inactive cohort without rerunning
+assembly. Use the same command for older outputs. Keep the complete run directory.
+
+```bash
+bash refresh_reports.sh /path/to/run
+```
+
+* cohort_ITS.fasta contains distinct complete ITS candidates from successful runs.
+  IDs combine sample and representative. Multiple taxa can occur in one library.
+* Each sample's ITSME/unique_ITS.fasta and ITSME/ITS_sources.tsv connect
+  representatives to the original contigs, paths, node order and taxonomies.
+* The dashboard and cohort_its_loci.csv count identical oriented ITS cassettes
+  once within each library. The member_count column counts the original records.
+  Missing sequence data stays separate. Near matches are never collapsed.
+* Report refresh preserves existing native files. Previously discarded evidence
+  cannot be reconstructed. New compact runs retain graph validation files and
+  source paths, including alternative reconstructions with identical ITS.
+
+Before GenBank submission, select the correct specimen sequence, review ambiguous
+calls, confirm specimen metadata and inspect the portal's ITSx annotation.
+The cohort FASTA includes all taxa and is intended for review.
